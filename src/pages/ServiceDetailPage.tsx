@@ -4,6 +4,7 @@ import { api, getMediaUrl, Service } from '../lib/api';
 import * as LucideIcons from 'lucide-react';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
+import { setPageSeo, SITE_URL } from '../lib/seo';
 
 const IMAGE_MAPPING: Record<string, string> = {
   'landscaping': '/reducedSizeImages/landscaping.webp',
@@ -34,52 +35,19 @@ export default function ServiceDetailPage() {
   useEffect(() => {
     if (!service) return;
 
-    // 1. Update browser page title dynamically for SEO
-    document.title = `${service.title} Services in Cambridge | Cambridge Green Leaves`;
-
-    // 2. Setup dynamic WebP banner image mapping
+    // 1. Resolve banner image (absolute URL for social sharing)
     const titleLower = service.title.toLowerCase().trim();
-    const bannerImage = service.image_url 
-      ? getMediaUrl(service.image_url, 1200) 
+    const bannerImage = service.image_url
+      ? getMediaUrl(service.image_url, 1200)
       : (IMAGE_MAPPING[titleLower] || '/background_home.jpg');
-    const absoluteBannerUrl = bannerImage.startsWith('http') 
-      ? bannerImage 
-      : `${window.location.origin}${bannerImage}`;
 
-    // 3. Dynamic Meta Tags (Open Graph, Twitter, Description)
-    const metaTags = {
-      'meta[name="description"]': service.description || `Professional ${service.title} services in Cambridge and surrounding areas by Cambridge Green Leaves.`,
-      'meta[property="og:title"]': `${service.title} Services in Cambridge | Cambridge Green Leaves`,
-      'meta[property="og:description"]': service.description || `Professional ${service.title} services in Cambridge. Get a free quote today!`,
-      'meta[property="og:image"]': absoluteBannerUrl,
-      'meta[property="og:url"]': window.location.href,
-      'meta[name="twitter:title"]': `${service.title} Services in Cambridge | Cambridge Green Leaves`,
-      'meta[name="twitter:description"]': service.description || `Professional ${service.title} services in Cambridge. Get a free quote today!`,
-      'meta[name="twitter:image"]': absoluteBannerUrl
-    };
-
-    Object.entries(metaTags).forEach(([selector, value]) => {
-      let el = document.querySelector(selector);
-      if (!el) {
-        const isOg = selector.includes('property=');
-        el = document.createElement('meta');
-        if (isOg) {
-          const propName = selector.match(/property="([^"]+)"/)?.[1];
-          if (propName) el.setAttribute('property', propName);
-        } else {
-          const nameValue = selector.match(/name="([^"]+)"/)?.[1];
-          if (nameValue) el.setAttribute('name', nameValue);
-        }
-        document.head.appendChild(el);
-      }
-      el.setAttribute('content', value);
+    // 2. Title, description, canonical, Open Graph and Twitter tags
+    setPageSeo({
+      title: `${service.title} Services in Cambridge | Cambridge Green Leaves`,
+      description: service.description || `Professional ${service.title} services in Cambridge and surrounding areas by Cambridge Green Leaves. Get a free quote today!`,
+      path: `/services/${service.id}`,
+      image: bannerImage,
     });
-
-    // 4. Dynamic Canonical Link Update
-    const canonicalLink = document.querySelector('link[rel="canonical"]');
-    if (canonicalLink) {
-      canonicalLink.setAttribute('href', window.location.origin + window.location.pathname);
-    }
 
     // 5. Inject Structured Schema Markup (JSON-LD)
     const schemaId = 'dynamic-service-schema';
@@ -101,19 +69,19 @@ export default function ServiceDetailPage() {
               "@type": "ListItem",
               "position": 1,
               "name": "Home",
-              "item": window.location.origin
+              "item": SITE_URL
             },
             {
               "@type": "ListItem",
               "position": 2,
               "name": "Services",
-              "item": `${window.location.origin}/#services`
+              "item": `${SITE_URL}/#services`
             },
             {
               "@type": "ListItem",
               "position": 3,
               "name": service.title,
-              "item": window.location.href
+              "item": `${SITE_URL}/services/${service.id}`
             }
           ]
         },
@@ -126,8 +94,8 @@ export default function ServiceDetailPage() {
             "name": "Cambridge Green Leaves",
             "telephone": "+44 7961 228431",
             "email": "greenleaves132@hotmail.co.uk",
-            "url": window.location.origin,
-            "logo": `${window.location.origin}/reducedSizeImages/logo_green_leaves.webp`
+            "url": SITE_URL,
+            "logo": `${SITE_URL}/reducedSizeImages/logo_green_leaves.webp`
           },
           "areaServed": [
             {

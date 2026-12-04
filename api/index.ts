@@ -339,14 +339,15 @@ app.get('/api/sitemap.xml', async (req, res) => {
     const services = result.rows;
 
     const baseUrl = 'https://www.cambridge-green-leaves.co.uk';
-    const lastModDate = new Date().toISOString().split('T')[0];
 
     let xml = `<?xml version="1.0" encoding="UTF-8"?>\n`;
     xml += `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n`;
 
     // Core static pages
     const staticPages = [
-      { path: '/', priority: '1.0', freq: 'daily' },
+      { path: '/', priority: '1.0', freq: 'weekly' },
+      { path: '/about', priority: '0.7', freq: 'monthly' },
+      { path: '/works', priority: '0.8', freq: 'weekly' },
       { path: '/before-after', priority: '0.8', freq: 'weekly' },
       { path: '/privacy', priority: '0.3', freq: 'monthly' },
       { path: '/terms', priority: '0.3', freq: 'monthly' }
@@ -355,7 +356,6 @@ app.get('/api/sitemap.xml', async (req, res) => {
     staticPages.forEach(p => {
       xml += `  <url>\n`;
       xml += `    <loc>${baseUrl}${p.path}</loc>\n`;
-      xml += `    <lastmod>${lastModDate}</lastmod>\n`;
       xml += `    <changefreq>${p.freq}</changefreq>\n`;
       xml += `    <priority>${p.priority}</priority>\n`;
       xml += `  </url>\n`;
@@ -365,7 +365,6 @@ app.get('/api/sitemap.xml', async (req, res) => {
     services.forEach(s => {
       xml += `  <url>\n`;
       xml += `    <loc>${baseUrl}/services/${s.id}</loc>\n`;
-      xml += `    <lastmod>${lastModDate}</lastmod>\n`;
       xml += `    <changefreq>weekly</changefreq>\n`;
       xml += `    <priority>0.8</priority>\n`;
       xml += `  </url>\n`;

@@ -5,6 +5,7 @@ import { Play, Pause, ArrowLeft, Image, Film, Grid3x3, LayoutGrid, Leaf, X, Arro
 import { Link } from 'react-router-dom';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
+import { setPageSeo, SITE_URL } from '../lib/seo';
 
 interface Project {
   id: string;
@@ -54,45 +55,12 @@ export default function BeforeAfterPage() {
   };
 
   useEffect(() => {
-    // 1. Dynamic SEO Optimization
-    document.title = "Our Projects Gallery | Gardening & Landscaping in Cambridge - Cambridge Green Leaves";
-    
-    const bannerImage = '/reducedSizeImages/background_homepage.webp';
-    const absoluteBannerUrl = `${window.location.origin}${bannerImage}`;
-
-    const metaTags = {
-      'meta[name="description"]': 'Explore the stunning before and after transformations of our gardening, landscaping, turfing, and tree surgery projects in Cambridge. Contact us to transform your garden today!',
-      'meta[property="og:title"]': 'Our Projects Gallery | Gardening & Landscaping in Cambridge - Cambridge Green Leaves',
-      'meta[property="og:description"]': 'Explore the stunning before and after transformations of our gardening, landscaping, turfing, and tree surgery projects in Cambridge. Contact us to transform your garden today!',
-      'meta[property="og:image"]': absoluteBannerUrl,
-      'meta[property="og:url"]': window.location.href,
-      'meta[name="twitter:title"]': 'Our Projects Gallery | Gardening & Landscaping in Cambridge - Cambridge Green Leaves',
-      'meta[name="twitter:description"]': 'Explore the stunning before and after transformations of our gardening, landscaping, turfing, and tree surgery projects in Cambridge. Contact us to transform your garden today!',
-      'meta[name="twitter:image"]': absoluteBannerUrl
-    };
-
-    Object.entries(metaTags).forEach(([selector, value]) => {
-      let el = document.querySelector(selector);
-      if (!el) {
-        const isOg = selector.includes('property=');
-        el = document.createElement('meta');
-        if (isOg) {
-          const propName = selector.match(/property="([^"]+)"/)?.[1];
-          if (propName) el.setAttribute('property', propName);
-        } else {
-          const nameValue = selector.match(/name="([^"]+)"/)?.[1];
-          if (nameValue) el.setAttribute('name', nameValue);
-        }
-        document.head.appendChild(el);
-      }
-      el.setAttribute('content', value);
+    setPageSeo({
+      title: 'Our Projects Gallery | Gardening & Landscaping in Cambridge | Cambridge Green Leaves',
+      description: 'Explore the before and after transformations of our gardening, landscaping, turfing, and tree surgery projects in Cambridge. Contact us to transform your garden today!',
+      path: '/before-after',
+      image: '/reducedSizeImages/background_homepage.webp',
     });
-    
-    // 2. Dynamic Canonical Link Update
-    const canonicalLink = document.querySelector('link[rel="canonical"]');
-    if (canonicalLink) {
-      canonicalLink.setAttribute('href', window.location.origin + window.location.pathname);
-    }
 
     // 3. Dynamic JSON-LD Breadcrumb Schema
     const schemaId = 'dynamic-gallery-schema';
@@ -112,13 +80,13 @@ export default function BeforeAfterPage() {
           "@type": "ListItem",
           "position": 1,
           "name": "Home",
-          "item": window.location.origin
+          "item": SITE_URL
         },
         {
           "@type": "ListItem",
           "position": 2,
           "name": "Gallery",
-          "item": window.location.href
+          "item": `${SITE_URL}/before-after`
         }
       ]
     };

@@ -9,6 +9,7 @@ import BeforeAfterManagement from '../components/admin/BeforeAfterManagement';
 import AdminServices from '../components/admin/AdminServices';
 import AdminBudgets from '../components/admin/AdminBudgets';
 import { Menu, X, Bell, BellRing } from 'lucide-react';
+import { setPageSeo } from '../lib/seo';
 
 type ActivePage = 'overview' | 'bookings' | 'before-after' | 'services' | 'budgets';
 
@@ -29,6 +30,10 @@ export default function AdminDashboard() {
   const [showNotifications, setShowNotifications] = useState(false);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    setPageSeo({ title: 'Admin Dashboard | Cambridge Green Leaves', description: 'Admin area.', noindex: true });
+  }, []);
 
   useEffect(() => {
     if (isAuthenticated) {

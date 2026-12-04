@@ -3,21 +3,15 @@ import { Link } from 'react-router-dom';
 import { FileText, ArrowLeft, Mail, Phone, MapPin } from 'lucide-react';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
+import { setPageSeo } from '../lib/seo';
 
 export default function TermsOfService() {
   useEffect(() => {
-    // Dynamic SEO Optimization
-    document.title = "Terms of Service - Cambridge Green Leaves";
-    const metaDesc = document.querySelector('meta[name="description"]');
-    if (metaDesc) {
-      metaDesc.setAttribute('content', 'Terms of Service for Cambridge Green Leaves. Read our terms regarding bookings, payments, and gardening services in Cambridge.');
-    }
-    
-    // Dynamic Canonical Link Update
-    const canonicalLink = document.querySelector('link[rel="canonical"]');
-    if (canonicalLink) {
-      canonicalLink.setAttribute('href', window.location.origin + window.location.pathname);
-    }
+    setPageSeo({
+      title: "Terms of Service | Cambridge Green Leaves",
+      description: 'Terms of Service for Cambridge Green Leaves. Read our terms regarding bookings, payments, and gardening services in Cambridge.',
+      path: '/terms',
+    });
     
     window.scrollTo(0, 0);
   }, []);

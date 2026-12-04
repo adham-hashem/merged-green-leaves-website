@@ -4,6 +4,7 @@ import { X, ChevronLeft, ChevronRight, Leaf, Sparkles, ArrowLeft, Maximize2 } fr
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 import { worksProjects, allWorksCategories, WorkProject } from '../data/worksData';
+import { setPageSeo } from '../lib/seo';
 
 export default function WorksPage() {
   const [selectedCategory, setSelectedCategory] = useState('All');
@@ -23,19 +24,11 @@ export default function WorksPage() {
 
   // SEO and Head updates
   useEffect(() => {
-    document.title = "Our Works Portfolio | Cambridge Green Leaves - Landscaping & Gardening Gallery";
-    
-    // Dynamic meta description update
-    const metaDesc = document.querySelector('meta[name="description"]');
-    if (metaDesc) {
-      metaDesc.setAttribute('content', 'Explore our comprehensive works portfolio containing high-quality fencing, turfing, decking, patios, and complete garden transformations across Cambridge. See our projects today!');
-    }
-
-    // Dynamic Canonical Link Update
-    const canonicalLink = document.querySelector('link[rel="canonical"]');
-    if (canonicalLink) {
-      canonicalLink.setAttribute('href', window.location.origin + window.location.pathname);
-    }
+    setPageSeo({
+      title: "Our Works Portfolio | Cambridge Green Leaves",
+      description: 'Explore our works portfolio: fencing, turfing, decking, patios and complete garden transformations across Cambridge. See our projects today!',
+      path: '/works',
+    });
     
     window.scrollTo(0, 0);
   }, []);

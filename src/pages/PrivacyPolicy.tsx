@@ -3,21 +3,15 @@ import { Link } from 'react-router-dom';
 import { Shield, ArrowLeft, Mail, Phone, MapPin } from 'lucide-react';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
+import { setPageSeo } from '../lib/seo';
 
 export default function PrivacyPolicy() {
   useEffect(() => {
-    // Dynamic SEO Optimization
-    document.title = "Privacy Policy - Cambridge Green Leaves";
-    const metaDesc = document.querySelector('meta[name="description"]');
-    if (metaDesc) {
-      metaDesc.setAttribute('content', 'Privacy Policy for Cambridge Green Leaves. Learn how we handle your personal information and maintain your privacy.');
-    }
-    
-    // Dynamic Canonical Link Update
-    const canonicalLink = document.querySelector('link[rel="canonical"]');
-    if (canonicalLink) {
-      canonicalLink.setAttribute('href', window.location.origin + window.location.pathname);
-    }
+    setPageSeo({
+      title: "Privacy Policy | Cambridge Green Leaves",
+      description: 'Privacy Policy for Cambridge Green Leaves. Learn how we handle your personal information and maintain your privacy.',
+      path: '/privacy',
+    });
     
     window.scrollTo(0, 0);
   }, []);

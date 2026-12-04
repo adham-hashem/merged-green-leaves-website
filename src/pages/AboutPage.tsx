@@ -3,24 +3,15 @@ import { Link } from 'react-router-dom';
 import { Leaf, ShieldCheck, Clock, Smile, Award, Sparkles, ArrowRight, ArrowLeft } from 'lucide-react';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
+import { setPageSeo } from '../lib/seo';
 
 export default function AboutPage() {
   useEffect(() => {
-    // Dynamic SEO Optimization for About Page
-    document.title = "About Us | Cambridge Green Leaves";
-    const metaDesc = document.querySelector('meta[name="description"]');
-    if (metaDesc) {
-      metaDesc.setAttribute(
-        'content',
-        'Learn more about Cambridge Green Leaves. We are a professional, local gardening and landscaping company in Cambridge, UK offering tree surgery, fencing, lawn care, and garden design.'
-      );
-    }
-    
-    // Dynamic Canonical Link Update
-    const canonicalLink = document.querySelector('link[rel="canonical"]');
-    if (canonicalLink) {
-      canonicalLink.setAttribute('href', window.location.origin + window.location.pathname);
-    }
+    setPageSeo({
+      title: "About Us | Cambridge Green Leaves",
+      description: 'Learn more about Cambridge Green Leaves, a professional local gardening and landscaping company in Cambridge offering tree surgery, fencing, lawn care and garden design.',
+      path: '/about',
+    });
     
     window.scrollTo(0, 0);
   }, []);

@@ -1,9 +1,14 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAdminAuth } from '../context/AdminAuthContext';
 import { Leaf, LogIn } from 'lucide-react';
+import { setPageSeo } from '../lib/seo';
 
 export default function AdminLogin() {
+  useEffect(() => {
+    setPageSeo({ title: 'Admin Login | Cambridge Green Leaves', description: 'Admin area.', noindex: true });
+  }, []);
+
   const navigate = useNavigate();
   const { login, loading, error } = useAdminAuth();
   const [email, setEmail] = useState('');
