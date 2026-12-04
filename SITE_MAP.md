@@ -1,6 +1,6 @@
 # Cambridge Green Leaves - Site Map
 
-Official Website Domain: [www.cambridgegreenleaves.co.uk](https://www.cambridgegreenleaves.co.uk)
+Official Website Domain: [www.cambridge-green-leaves.co.uk](https://www.cambridge-green-leaves.co.uk)
 
 ## Public Website Structure
 

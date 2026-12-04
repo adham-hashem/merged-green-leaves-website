@@ -180,7 +180,7 @@ async function initDb() {
     `);
 
     // Seed Admin User
-    const adminEmail = process.env.ADMIN_EMAIL || 'admin@cambridgegreenleaves.co.uk';
+    const adminEmail = process.env.ADMIN_EMAIL || 'admin@cambridge-green-leaves.co.uk';
     const adminPassword = process.env.ADMIN_PASSWORD || 'AdminPassword123';
     const adminRes = await client.query('SELECT * FROM users WHERE email = $1', [adminEmail]);
     if (adminRes.rowCount === 0) {
@@ -338,7 +338,7 @@ app.get('/api/sitemap.xml', async (req, res) => {
     const result = await pool.query('SELECT id FROM services WHERE is_active = TRUE ORDER BY display_order');
     const services = result.rows;
 
-    const baseUrl = 'https://www.cambridgegreenleaves.co.uk';
+    const baseUrl = 'https://www.cambridge-green-leaves.co.uk';
     const lastModDate = new Date().toISOString().split('T')[0];
 
     let xml = `<?xml version="1.0" encoding="UTF-8"?>\n`;
