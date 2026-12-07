@@ -333,7 +333,7 @@ app.post('/api/auth/login', async (req, res) => {
    DYNAMIC SITEMAP ENDPOINT (SEO)
    ========================================================================== */
 
-app.get('/api/sitemap.xml', async (req, res) => {
+app.get(['/sitemap.xml', '/api/sitemap.xml'], async (req, res) => {
   try {
     const result = await pool.query('SELECT id FROM services WHERE is_active = TRUE ORDER BY display_order');
     const services = result.rows;
