@@ -216,14 +216,17 @@ async function initDb() {
     // Seed Admin User
     const adminEmail = process.env.ADMIN_EMAIL || 'admin@cambridge-green-leaves.co.uk';
     const adminPassword = process.env.ADMIN_PASSWORD || 'AdminPassword123';
-    const adminRes = await client.query('SELECT * FROM users WHERE email = $1', [adminEmail]);
-    if (adminRes.rowCount === 0) {
-      const hash = await bcrypt.hash(adminPassword, 10);
-      await client.query('INSERT INTO users (id, email, password_hash) VALUES ($1, $2, $3)', [crypto.randomUUID(), adminEmail, hash]);
-      console.log('Seeded default admin user:', adminEmail);
-    } else {
-      const hash = await bcrypt.hash(adminPassword, 10);
-      await client.query('UPDATE users SET password_hash = $1 WHERE email = $2', [hash, adminEmail]);
+    // The users table only holds admin accounts. ADMIN_EMAIL / ADMIN_PASSWORD are the source of truth:
+    // the account is created/updated to match, and (when ADMIN_EMAIL is set explicitly) any other
+    // admin account is removed so an old email can no longer log in.
+    const adminHash = await bcrypt.hash(adminPassword, 10);
+    await client.query(
+      `INSERT INTO users (id, email, password_hash) VALUES ($1, $2, $3)
+       ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash`,
+      [crypto.randomUUID(), adminEmail, adminHash]
+    );
+    if (process.env.ADMIN_EMAIL) {
+      await client.query('DELETE FROM users WHERE email <> $1', [adminEmail]);
     }
 
     // Seed default services
