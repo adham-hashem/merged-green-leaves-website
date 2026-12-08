@@ -16,7 +16,7 @@ export default function Hero() {
 
       <div className="relative z-10 max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
         <h1 className="text-3xl sm:text-5xl lg:text-6xl font-bold text-white mb-4 sm:mb-6 leading-tight">
-          Professional Gardening Services in Cambridge
+          Professional Gardening & Landscaping Services in Cambridge
         </h1>
 
         <p className="text-lg sm:text-2xl text-gray-100 mb-6 sm:mb-8 font-light">

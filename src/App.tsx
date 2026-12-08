@@ -9,6 +9,7 @@ import BookingForm from './components/BookingForm';
 import Contact from './components/Contact';
 import Footer from './components/Footer';
 import { setPageSeo } from './lib/seo';
+import { HOME_SEO } from './lib/serviceSeo';
 
 import WorksCarousel from './components/WorksCarousel';
 import GardenCareTips from './components/GardenCareTips';
@@ -39,8 +40,8 @@ function PublicSite() {
 
   useEffect(() => {
     setPageSeo({
-      title: 'Cambridge Green Leaves | Professional Gardening & Landscaping Services in Cambridge',
-      description: 'Professional gardening, landscaping, fencing, turfing, tree surgery, hedge trimming, and garden clearance in Cambridge. Get a free quote today!',
+      title: HOME_SEO.title,
+      description: HOME_SEO.description,
       path: '/',
     });
   }, []);

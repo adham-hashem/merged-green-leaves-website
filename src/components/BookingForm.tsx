@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
-import { api, API_URL, getMediaUrl, Service } from '../lib/api';
+import { api, API_URL, getMediaUrl, Service, REFERRAL_SOURCES } from '../lib/api';
 import { CheckCircle, Upload, X } from 'lucide-react';
 import { compressImage } from '../lib/imageCompression';
 
@@ -13,6 +13,10 @@ export default function BookingForm() {
     service: '',
     budget: '',
     notes: '',
+    referral_source: '',
+    referral_friend_name: '',
+    referral_friend_email: '',
+    referral_other_details: '',
   });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -156,6 +160,11 @@ export default function BookingForm() {
 
       const bookingData = {
         ...formData,
+        // Only send the conditional referral details that match the chosen source
+        referral_source: formData.referral_source || null,
+        referral_friend_name: formData.referral_source === 'Friend / Referral' ? formData.referral_friend_name.trim() || null : null,
+        referral_friend_email: formData.referral_source === 'Friend / Referral' ? formData.referral_friend_email.trim() || null : null,
+        referral_other_details: formData.referral_source === 'Other' ? formData.referral_other_details.trim() || null : null,
         budget: finalBudget,
         image_url: uploadedImageUrl,
       };
@@ -192,6 +201,10 @@ export default function BookingForm() {
         service: '',
         budget: '',
         notes: '',
+        referral_source: '',
+        referral_friend_name: '',
+        referral_friend_email: '',
+        referral_other_details: '',
       });
       setCustomBudget('');
       setUploadedImageUrl(null);
@@ -350,6 +363,58 @@ export default function BookingForm() {
                     />
                   </label>
                 </div>
+              )}
+            </div>
+
+            <div className="space-y-3">
+              <select
+                name="referral_source"
+                value={formData.referral_source}
+                onChange={handleChange}
+                aria-label="How did you hear about us?"
+                className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:border-green-500 transition-colors bg-white text-gray-800 font-medium"
+              >
+                <option value="">How did you hear about us? (Optional)</option>
+                {REFERRAL_SOURCES.map((source) => (
+                  <option key={source} value={source}>
+                    {source}
+                  </option>
+                ))}
+              </select>
+
+              {formData.referral_source === 'Friend / Referral' && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 animate-in fade-in slide-in-from-top-2 duration-200">
+                  <input
+                    type="text"
+                    name="referral_friend_name"
+                    placeholder="Friend's Name (optional)"
+                    value={formData.referral_friend_name}
+                    onChange={handleChange}
+                    maxLength={150}
+                    className="px-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:border-green-500 transition-colors"
+                  />
+                  <input
+                    type="email"
+                    name="referral_friend_email"
+                    placeholder="Friend's Email (optional)"
+                    value={formData.referral_friend_email}
+                    onChange={handleChange}
+                    maxLength={150}
+                    className="px-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:border-green-500 transition-colors"
+                  />
+                </div>
+              )}
+
+              {formData.referral_source === 'Other' && (
+                <input
+                  type="text"
+                  name="referral_other_details"
+                  placeholder="Please specify (optional)"
+                  value={formData.referral_other_details}
+                  onChange={handleChange}
+                  maxLength={500}
+                  className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:border-green-500 transition-colors animate-in fade-in slide-in-from-top-2 duration-200"
+                />
               )}
             </div>
 

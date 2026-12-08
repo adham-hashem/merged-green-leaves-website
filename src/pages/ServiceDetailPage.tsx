@@ -4,7 +4,9 @@ import { api, getMediaUrl, Service } from '../lib/api';
 import * as LucideIcons from 'lucide-react';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
+import ServiceProjectsGallery from '../components/ServiceProjectsGallery';
 import { setPageSeo, SITE_URL } from '../lib/seo';
+import { getServiceSeo, serviceImageAlt } from '../lib/serviceSeo';
 
 const IMAGE_MAPPING: Record<string, string> = {
   'landscaping': '/reducedSizeImages/landscaping.webp',
@@ -24,6 +26,11 @@ export default function ServiceDetailPage() {
   const [service, setService] = useState<Service | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [allServices, setAllServices] = useState<Service[]>([]);
+
+  useEffect(() => {
+    api.services.getAll(true).then(({ data }) => data && setAllServices(data)).catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (id) {
@@ -43,8 +50,8 @@ export default function ServiceDetailPage() {
 
     // 2. Title, description, canonical, Open Graph and Twitter tags
     setPageSeo({
-      title: `${service.title} Services in Cambridge | Cambridge Green Leaves`,
-      description: service.description || `Professional ${service.title} services in Cambridge and surrounding areas by Cambridge Green Leaves. Get a free quote today!`,
+      title: getServiceSeo(service.title, service.description).title,
+      description: getServiceSeo(service.title, service.description).description,
       path: `/services/${service.id}`,
       image: bannerImage,
     });
@@ -222,6 +229,10 @@ export default function ServiceDetailPage() {
   const titleLower = service.title.toLowerCase().trim();
   const bannerImage = service.image_url ? getMediaUrl(service.image_url, 1200) : (IMAGE_MAPPING[titleLower] || '/background_home.jpg');
   const IconComponent = (LucideIcons as any)[service.icon_name || 'Leaf'] || LucideIcons.Leaf;
+  const seo = getServiceSeo(service.title, service.description);
+  const relatedServices = seo.related
+    .map((t) => allServices.find((s) => s.title.toLowerCase().trim() === t.toLowerCase() && s.id !== service.id))
+    .filter((s): s is Service => !!s);
 
   return (
     <div className="min-h-screen flex flex-col bg-white">
@@ -232,7 +243,7 @@ export default function ServiceDetailPage() {
         <div className="relative h-64 sm:h-96 w-full overflow-hidden bg-black text-white">
           <img
             src={bannerImage}
-            alt={`${service.title} Banner`}
+            alt={serviceImageAlt(service.title)}
             className="w-full h-full object-cover opacity-60"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-gray-950/80 via-transparent to-transparent"></div>
@@ -245,7 +256,7 @@ export default function ServiceDetailPage() {
                 </div>
                 <div>
                   <h1 className="text-3xl sm:text-5xl font-bold tracking-tight drop-shadow-md">
-                    {service.title}
+                    {seo.h1}
                   </h1>
                   <p className="text-green-200 text-sm sm:text-lg mt-1 font-medium max-w-2xl">
                     {service.description || 'Professional gardening and maintenance services in Cambridge.'}
@@ -303,6 +314,20 @@ export default function ServiceDetailPage() {
                     </p>
                   )}
                 </div>
+
+                {relatedServices.length > 0 && (
+                  <p className="text-sm text-gray-500">
+                    Related services:{' '}
+                    {relatedServices.map((related, i) => (
+                      <span key={related.id}>
+                        {i > 0 && ' · '}
+                        <Link to={`/services/${related.id}`} className="text-green-600 hover:text-green-700 font-semibold">
+                          {related.title}
+                        </Link>
+                      </span>
+                    ))}
+                  </p>
+                )}
 
                 {/* Back to list */}
                 <div className="pt-6 border-t flex flex-col sm:flex-row gap-4 items-center justify-between">
@@ -399,6 +424,9 @@ export default function ServiceDetailPage() {
               </div>
 
             </div>
+
+            {/* Projects gallery: only this service's published projects */}
+            <ServiceProjectsGallery serviceId={service.id} />
           </div>
         </div>
       </main>

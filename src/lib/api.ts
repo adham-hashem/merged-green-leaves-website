@@ -66,6 +66,42 @@ export interface Booking {
   image_url?: string | null;
   status: 'pending' | 'contacted' | 'completed';
   created_at?: string;
+  referral_source?: string | null;
+  referral_friend_name?: string | null;
+  referral_friend_email?: string | null;
+  referral_other_details?: string | null;
+}
+
+export const REFERRAL_SOURCES = [
+  'Google Search',
+  'Facebook',
+  'Instagram',
+  'TikTok',
+  'Website',
+  'Friend / Referral',
+  'Recommendation',
+  'Other',
+] as const;
+
+export interface ProjectImage {
+  id: string;
+  project_id: string;
+  image_url: string;
+  is_main_image: boolean;
+  display_order: number;
+  created_at?: string;
+}
+
+export interface ServiceProject {
+  id: string;
+  service_id: string;
+  service_title?: string;
+  title: string;
+  description?: string | null;
+  status: 'draft' | 'published';
+  created_at?: string;
+  updated_at?: string;
+  images: ProjectImage[];
 }
 
 export interface BudgetOption {
@@ -294,6 +330,122 @@ export const api = {
         headers: getHeaders()
       });
       return handleResponse<void>(response);
+    },
+
+    /** Downloads the PDF of ONE booking (admin only) and triggers a browser download. */
+    async downloadPdf(id: string): Promise<{ error: { message: string } | null }> {
+      try {
+        const response = await fetch(`${API_URL}/api/bookings/${id}/pdf`, {
+          method: 'GET',
+          headers: getHeaders(false)
+        });
+        if (!response.ok) {
+          const errorData = await response.json().catch(() => ({}));
+          return { error: { message: errorData.message || `PDF download failed (status ${response.status})` } };
+        }
+        const blob = await response.blob();
+        const disposition = response.headers.get('Content-Disposition') || '';
+        const match = /filename="?([^";]+)"?/i.exec(disposition);
+        const filename = match ? match[1] : `booking-${id}.pdf`;
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        return { error: null };
+      } catch (err: any) {
+        return { error: { message: err.message || 'PDF download failed' } };
+      }
+    }
+  },
+
+  // Service project galleries
+  serviceProjects: {
+    /** Public: published projects of one service only. */
+    async getPublishedForService(serviceId: string): Promise<ApiResponse<ServiceProject[]>> {
+      const response = await fetch(`${API_URL}/api/services/${serviceId}/projects`);
+      return handleResponse<ServiceProject[]>(response);
+    },
+
+    // ---- Admin ----
+    async adminGetAll(serviceId?: string): Promise<ApiResponse<ServiceProject[]>> {
+      const qs = serviceId ? `?serviceId=${encodeURIComponent(serviceId)}` : '';
+      const response = await fetch(`${API_URL}/api/admin/projects${qs}`, { headers: getHeaders() });
+      return handleResponse<ServiceProject[]>(response);
+    },
+    async adminGet(id: string): Promise<ApiResponse<ServiceProject>> {
+      const response = await fetch(`${API_URL}/api/admin/projects/${id}`, { headers: getHeaders() });
+      return handleResponse<ServiceProject>(response);
+    },
+    async create(project: { service_id: string; title: string; description?: string }): Promise<ApiResponse<ServiceProject>> {
+      const response = await fetch(`${API_URL}/api/admin/projects`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify(project)
+      });
+      return handleResponse<ServiceProject>(response);
+    },
+    async update(id: string, project: { service_id: string; title: string; description?: string; status: 'draft' | 'published' }): Promise<ApiResponse<ServiceProject>> {
+      const response = await fetch(`${API_URL}/api/admin/projects/${id}`, {
+        method: 'PUT',
+        headers: getHeaders(),
+        body: JSON.stringify(project)
+      });
+      return handleResponse<ServiceProject>(response);
+    },
+    async delete(id: string): Promise<ApiResponse<void>> {
+      const response = await fetch(`${API_URL}/api/admin/projects/${id}`, { method: 'DELETE', headers: getHeaders() });
+      return handleResponse<void>(response);
+    },
+    async setMainImage(projectId: string, imageId: string): Promise<ApiResponse<void>> {
+      const response = await fetch(`${API_URL}/api/admin/projects/${projectId}/images/${imageId}/main`, { method: 'PUT', headers: getHeaders() });
+      return handleResponse<void>(response);
+    },
+    async reorderImages(projectId: string, order: string[]): Promise<ApiResponse<void>> {
+      const response = await fetch(`${API_URL}/api/admin/projects/${projectId}/images-order`, {
+        method: 'PUT',
+        headers: getHeaders(),
+        body: JSON.stringify({ order })
+      });
+      return handleResponse<void>(response);
+    },
+    async deleteImage(projectId: string, imageId: string): Promise<ApiResponse<void>> {
+      const response = await fetch(`${API_URL}/api/admin/projects/${projectId}/images/${imageId}`, { method: 'DELETE', headers: getHeaders() });
+      return handleResponse<void>(response);
+    },
+
+    /** Uploads one image (POST) or replaces an existing one (PUT) with progress reporting. */
+    uploadImage(
+      projectId: string,
+      file: File,
+      onProgress?: (percent: number) => void,
+      replaceImageId?: string
+    ): Promise<ApiResponse<{ id: string; image_url: string; is_main_image?: boolean }>> {
+      return new Promise((resolve) => {
+        const xhr = new XMLHttpRequest();
+        const url = replaceImageId
+          ? `${API_URL}/api/admin/projects/${projectId}/images/${replaceImageId}/file`
+          : `${API_URL}/api/admin/projects/${projectId}/images`;
+        xhr.open(replaceImageId ? 'PUT' : 'POST', url);
+        const token = localStorage.getItem('cam_auth_token');
+        if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+        xhr.upload.onprogress = (e) => {
+          if (e.lengthComputable && onProgress) onProgress(Math.round((e.loaded / e.total) * 100));
+        };
+        xhr.onerror = () => resolve({ data: null, error: { message: 'Network error while uploading.' } });
+        xhr.onload = () => {
+          let body: any = {};
+          try { body = JSON.parse(xhr.responseText); } catch { /* non-JSON error body */ }
+          if (xhr.status >= 200 && xhr.status < 300) resolve({ data: body, error: null });
+          else resolve({ data: null, error: { message: body.message || `Upload failed (status ${xhr.status}).` } });
+        };
+        const formData = new FormData();
+        formData.append('file', file);
+        xhr.send(formData);
+      });
     }
   },
 

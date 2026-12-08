@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api, getMediaUrl } from '../../lib/api';
-import { X, Save } from 'lucide-react';
+import { X, Save, FileDown, Loader2 } from 'lucide-react';
 
 interface Booking {
   id: string;
@@ -14,6 +14,10 @@ interface Booking {
   image_url?: string;
   status: string;
   created_at: string;
+  referral_source?: string | null;
+  referral_friend_name?: string | null;
+  referral_friend_email?: string | null;
+  referral_other_details?: string | null;
 }
 
 interface BookingModalProps {
@@ -26,6 +30,14 @@ export default function BookingModal({ booking, onClose, onUpdate }: BookingModa
   const [formData, setFormData] = useState(booking);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [pdfLoading, setPdfLoading] = useState(false);
+
+  const handleDownloadPdf = async () => {
+    setPdfLoading(true);
+    const { error: pdfError } = await api.bookings.downloadPdf(booking.id);
+    setPdfLoading(false);
+    if (pdfError) setError(`Could not download the PDF: ${pdfError.message}`);
+  };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
@@ -169,6 +181,28 @@ export default function BookingModal({ booking, onClose, onUpdate }: BookingModa
             />
           </div>
 
+          <div className="bg-green-50 border border-green-200 rounded-xl p-4">
+            <h3 className="text-sm font-bold text-green-800 mb-2">How did the customer hear about us?</h3>
+            <dl className="text-sm text-gray-700 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1">
+              <dt className="font-semibold">Source</dt>
+              <dd>{booking.referral_source || 'Not provided'}</dd>
+              {booking.referral_source === 'Friend / Referral' && (
+                <>
+                  <dt className="font-semibold">Friend's name</dt>
+                  <dd>{booking.referral_friend_name || '—'}</dd>
+                  <dt className="font-semibold">Friend's email</dt>
+                  <dd className="break-all">{booking.referral_friend_email || '—'}</dd>
+                </>
+              )}
+              {booking.referral_source === 'Other' && (
+                <>
+                  <dt className="font-semibold">Details</dt>
+                  <dd>{booking.referral_other_details || '—'}</dd>
+                </>
+              )}
+            </dl>
+          </div>
+
           {formData.image_url && (
             <div>
               <label className="block text-sm font-semibold text-gray-700 mb-2">Customer Uploaded Image</label>
@@ -200,6 +234,15 @@ export default function BookingModal({ booking, onClose, onUpdate }: BookingModa
             >
               <Save size={20} />
               {loading ? 'Saving...' : 'Save Changes'}
+            </button>
+            <button
+              type="button"
+              onClick={handleDownloadPdf}
+              disabled={pdfLoading}
+              className="flex-1 bg-white border-2 border-green-600 text-green-700 hover:bg-green-50 disabled:opacity-60 font-bold py-3 rounded-lg transition-all flex items-center justify-center gap-2"
+            >
+              {pdfLoading ? <Loader2 size={20} className="animate-spin" /> : <FileDown size={20} />}
+              Download PDF
             </button>
             <button
               type="button"

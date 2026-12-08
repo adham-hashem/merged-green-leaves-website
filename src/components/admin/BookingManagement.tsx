@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../lib/api';
-import { CreditCard as Edit2, Trash2, Eye, Check, Clock, User } from 'lucide-react';
+import { CreditCard as Edit2, Trash2, Eye, Check, Clock, User, FileDown, Loader2 } from 'lucide-react';
 import BookingModal from './BookingModal';
 
 interface Booking {
@@ -14,6 +14,10 @@ interface Booking {
   image_url?: string;
   status: string;
   created_at: string;
+  referral_source?: string | null;
+  referral_friend_name?: string | null;
+  referral_friend_email?: string | null;
+  referral_other_details?: string | null;
 }
 
 export default function BookingManagement() {
@@ -22,6 +26,7 @@ export default function BookingManagement() {
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [filterStatus, setFilterStatus] = useState<string>('all');
+  const [pdfBookingId, setPdfBookingId] = useState<string | null>(null);
 
   const [currentPage, setCurrentPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
@@ -70,6 +75,13 @@ export default function BookingManagement() {
     } catch (error) {
       console.error('Error deleting booking:', error);
     }
+  };
+
+  const handleDownloadPdf = async (id: string) => {
+    setPdfBookingId(id);
+    const { error } = await api.bookings.downloadPdf(id);
+    setPdfBookingId(null);
+    if (error) alert(`Could not download the PDF: ${error.message}`);
   };
 
   const handleEdit = (booking: Booking) => {
@@ -206,6 +218,15 @@ export default function BookingManagement() {
                             title="Edit booking"
                           >
                             <Edit2 size={18} />
+                          </button>
+                          <button
+                            onClick={() => handleDownloadPdf(booking.id)}
+                            disabled={pdfBookingId === booking.id}
+                            className="p-2 hover:bg-green-100 rounded-lg transition-colors text-green-700 disabled:opacity-60"
+                            title="Download PDF"
+                            aria-label={`Download PDF for ${booking.full_name}`}
+                          >
+                            {pdfBookingId === booking.id ? <Loader2 size={18} className="animate-spin" /> : <FileDown size={18} />}
                           </button>
                           <button
                             onClick={() => handleDelete(booking.id)}

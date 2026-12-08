@@ -9,6 +9,7 @@ import crypto from 'crypto';
 import dotenv from 'dotenv';
 import fs from 'fs';
 import path from 'path';
+import { buildBookingPdf } from './bookingPdf';
 
 dotenv.config();
 
@@ -177,6 +178,39 @@ async function initDb() {
       );
       CREATE INDEX IF NOT EXISTS idx_notifications_is_read ON notifications(is_read);
       CREATE INDEX IF NOT EXISTS idx_notifications_created_at ON notifications(created_at);
+    `);
+
+    // ---- Referral tracking columns on the existing bookings table (additive, nullable) ----
+    await client.query(`
+      ALTER TABLE bookings ADD COLUMN IF NOT EXISTS referral_source VARCHAR(50);
+      ALTER TABLE bookings ADD COLUMN IF NOT EXISTS referral_friend_name VARCHAR(150);
+      ALTER TABLE bookings ADD COLUMN IF NOT EXISTS referral_friend_email VARCHAR(150);
+      ALTER TABLE bookings ADD COLUMN IF NOT EXISTS referral_other_details VARCHAR(500);
+    `);
+
+    // ---- Service project galleries ----
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS projects (
+        id UUID PRIMARY KEY,
+        service_id UUID NOT NULL REFERENCES services(id) ON DELETE CASCADE,
+        title VARCHAR(150) NOT NULL,
+        description VARCHAR(2000),
+        status VARCHAR(20) NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'published')),
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE INDEX IF NOT EXISTS idx_projects_service_status ON projects(service_id, status, created_at DESC);
+      CREATE TABLE IF NOT EXISTS project_images (
+        id UUID PRIMARY KEY,
+        project_id UUID NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        image_url VARCHAR(1000) NOT NULL,
+        storage_path VARCHAR(500),
+        is_main_image BOOLEAN NOT NULL DEFAULT FALSE,
+        display_order INTEGER NOT NULL DEFAULT 0,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+      );
+      CREATE INDEX IF NOT EXISTS idx_project_images_project_order ON project_images(project_id, display_order);
+      CREATE UNIQUE INDEX IF NOT EXISTS uq_project_images_one_main ON project_images(project_id) WHERE is_main_image;
     `);
 
     // Seed Admin User
@@ -605,6 +639,28 @@ app.get('/api/bookings/:id', authenticateToken, async (req, res) => {
   }
 });
 
+const REFERRAL_SOURCES = [
+  'Google Search',
+  'Facebook',
+  'Instagram',
+  'TikTok',
+  'Website',
+  'Friend / Referral',
+  'Recommendation',
+  'Other',
+];
+
+// Human-readable one-line summary of the referral fields of a booking row
+function describeReferral(booking: any): string {
+  const source = booking.referral_source;
+  if (!source) return 'Not provided';
+  const extras: string[] = [];
+  if (booking.referral_friend_name) extras.push(booking.referral_friend_name);
+  if (booking.referral_friend_email) extras.push(booking.referral_friend_email);
+  if (booking.referral_other_details) extras.push(booking.referral_other_details);
+  return extras.length ? `${source} (${extras.join(', ')})` : source;
+}
+
 // Helper to escape HTML tags for Telegram parse_mode: 'HTML'
 function escapeHtml(text: string | null | undefined): string {
   if (!text) return '';
@@ -641,7 +697,8 @@ async function sendTelegramNotification(booking: any, attempt = 1, maxAttempts =
                   `🛠 <b>Service:</b> ${clientService}\n` +
                   `💰 <b>Budget:</b> ${clientBudget}\n` +
                   `📝 <b>Notes:</b> ${notesText}\n` +
-                  `🖼️ <b>Image:</b> ${imageUrlText}\n\n` +
+                  `🖼️ <b>Image:</b> ${imageUrlText}\n` +
+                  `📣 <b>Heard about us via:</b> ${escapeHtml(describeReferral(booking))}\n\n` +
                   `📅 <i>Submitted at: ${new Date(booking.created_at).toLocaleString('en-GB')}</i>`;
 
   try {
@@ -688,6 +745,21 @@ app.post('/api/bookings', async (req, res) => {
     return res.status(400).json({ message: 'Full name, phone, email, address, and service are required.' });
   }
 
+  // Optional referral information ("How did you hear about us?")
+  const referralSource = typeof req.body.referral_source === 'string' ? req.body.referral_source.trim() : '';
+  if (referralSource && !REFERRAL_SOURCES.includes(referralSource)) {
+    return res.status(400).json({ message: 'Invalid referral source.' });
+  }
+  const isFriendReferral = referralSource === 'Friend / Referral';
+  const isOtherReferral = referralSource === 'Other';
+  const cleanText = (v: any, max: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
+  const referralFriendName = isFriendReferral ? cleanText(req.body.referral_friend_name, 150) : null;
+  const referralFriendEmail = isFriendReferral ? cleanText(req.body.referral_friend_email, 150) : null;
+  if (referralFriendEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(referralFriendEmail)) {
+    return res.status(400).json({ message: "Friend's email address is not valid." });
+  }
+  const referralOtherDetails = isOtherReferral ? cleanText(req.body.referral_other_details, 500) : null;
+
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -706,9 +778,11 @@ app.post('/api/bookings', async (req, res) => {
 
     const id = crypto.randomUUID();
     const bookingRes = await client.query(
-      `INSERT INTO bookings (id, full_name, phone_number, email, address, service, budget, notes, image_url, status, created_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING *`,
-      [id, full_name, phone_number, email, address, service, finalBudget, notes || '', image_url || null, 'pending', new Date()]
+      `INSERT INTO bookings (id, full_name, phone_number, email, address, service, budget, notes, image_url, status, created_at,
+         referral_source, referral_friend_name, referral_friend_email, referral_other_details)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING *`,
+      [id, full_name, phone_number, email, address, service, finalBudget, notes || '', image_url || null, 'pending', new Date(),
+       referralSource || null, referralFriendName, referralFriendEmail, referralOtherDetails]
     );
 
     // Auto-create notification
@@ -966,6 +1040,402 @@ app.post('/api/notifications/read-all', authenticateToken, async (req, res) => {
 
 app.post('/api/notifications/push', (req, res) => {
   return res.json({ message: 'Push notification mock triggered.' });
+});
+
+/* ==========================================================================
+   SERVICE PROJECT GALLERIES (public read + admin management)
+   ========================================================================== */
+
+const PROJECT_BUCKET = 'project-images';
+const PROJECT_IMAGE_MAX_BYTES = 4 * 1024 * 1024; // Vercel functions accept ~4.5MB bodies
+const PROJECT_IMAGE_TYPES: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+};
+
+const projectUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: PROJECT_IMAGE_MAX_BYTES, files: 1 },
+});
+
+const isUuid = (value: any): boolean =>
+  typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+
+// Check the real file signature instead of trusting the client-provided mime type
+function detectImageType(buf: Buffer): 'image/jpeg' | 'image/png' | 'image/webp' | null {
+  if (buf.length < 12) return null;
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'image/jpeg';
+  if (buf.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
+  if (buf.slice(0, 4).toString('ascii') === 'RIFF' && buf.slice(8, 12).toString('ascii') === 'WEBP') return 'image/webp';
+  return null;
+}
+
+let projectBucketReady = false;
+async function ensureProjectBucket() {
+  if (!supabase) throw new Error('Supabase Storage is not configured on the backend.');
+  if (projectBucketReady) return;
+  const { data } = await supabase.storage.getBucket(PROJECT_BUCKET);
+  if (!data) {
+    const { error } = await supabase.storage.createBucket(PROJECT_BUCKET, {
+      public: true,
+      fileSizeLimit: PROJECT_IMAGE_MAX_BYTES,
+      allowedMimeTypes: Object.keys(PROJECT_IMAGE_TYPES),
+    });
+    if (error && !/already exists/i.test(error.message)) throw new Error(error.message);
+  }
+  projectBucketReady = true;
+}
+
+async function storeProjectImage(projectId: string, file: Express.Multer.File) {
+  const detected = detectImageType(file.buffer);
+  if (!detected) {
+    const err: any = new Error('Only JPG, PNG and WebP images are allowed.');
+    err.status = 400;
+    throw err;
+  }
+  await ensureProjectBucket();
+  const storagePath = `projects/${projectId}/${crypto.randomUUID()}.${PROJECT_IMAGE_TYPES[detected]}`;
+  const { error } = await supabase!.storage.from(PROJECT_BUCKET).upload(storagePath, file.buffer, {
+    contentType: detected,
+    cacheControl: '31536000',
+    upsert: false,
+  });
+  if (error) throw new Error(`Storage upload failed: ${error.message}`);
+  const { data } = supabase!.storage.from(PROJECT_BUCKET).getPublicUrl(storagePath);
+  return { storagePath, imageUrl: data.publicUrl };
+}
+
+async function removeStoredImages(paths: Array<string | null | undefined>) {
+  const valid = paths.filter((p): p is string => !!p);
+  if (!supabase || valid.length === 0) return;
+  try {
+    await supabase.storage.from(PROJECT_BUCKET).remove(valid);
+  } catch (err: any) {
+    console.error('[Projects] Failed to remove stored files:', err.message);
+  }
+}
+
+// Runs the multer middleware and turns upload errors into clean 4xx responses
+const singleProjectImage = (req: any, res: any, next: any) => {
+  projectUpload.single('file')(req, res, (err: any) => {
+    if (!err) return next();
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      return res.status(413).json({ message: 'Image is too large (max 4MB after optimisation).' });
+    }
+    return res.status(400).json({ message: err.message || 'Invalid upload.' });
+  });
+};
+
+const PROJECT_SELECT = (adminView: boolean) => `
+  SELECT p.id, p.service_id, p.title, p.description, p.status, p.created_at, p.updated_at,
+         s.title AS service_title,
+         COALESCE(
+           json_agg(
+             json_build_object(
+               'id', i.id, 'project_id', i.project_id, 'image_url', i.image_url,
+               'is_main_image', i.is_main_image, 'display_order', i.display_order, 'created_at', i.created_at
+             )
+             ORDER BY ${adminView ? 'i.display_order, i.created_at' : 'i.is_main_image DESC, i.display_order, i.created_at'}
+           ) FILTER (WHERE i.id IS NOT NULL),
+           '[]'::json
+         ) AS images
+  FROM projects p
+  JOIN services s ON s.id = p.service_id
+  LEFT JOIN project_images i ON i.project_id = p.id`;
+
+// Public: published projects of ONE service (never returns drafts or other services' projects)
+app.get('/api/services/:id/projects', async (req, res) => {
+  if (!isUuid(req.params.id)) return res.json([]);
+  try {
+    const result = await pool.query(
+      `${PROJECT_SELECT(false)}
+       WHERE p.service_id = $1 AND p.status = 'published'
+       GROUP BY p.id, s.title
+       HAVING COUNT(i.id) > 0
+       ORDER BY p.created_at DESC`,
+      [req.params.id]
+    );
+    res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+    return res.json(result.rows);
+  } catch (error: any) {
+    return res.status(500).json({ message: error.message });
+  }
+});
+
+// Admin: list (optionally filtered by service)
+app.get('/api/admin/projects', authenticateToken, async (req, res) => {
+  const serviceId = req.query.serviceId as string | undefined;
+  if (serviceId && !isUuid(serviceId)) return res.status(400).json({ message: 'Invalid service id.' });
+  try {
+    const result = await pool.query(
+      `${PROJECT_SELECT(true)}
+       ${serviceId ? 'WHERE p.service_id = $1' : ''}
+       GROUP BY p.id, s.title
+       ORDER BY p.created_at DESC`,
+      serviceId ? [serviceId] : []
+    );
+    return res.json(result.rows);
+  } catch (error: any) {
+    return res.status(500).json({ message: error.message });
+  }
+});
+
+async function fetchProjectForAdmin(id: string) {
+  const result = await pool.query(`${PROJECT_SELECT(true)} WHERE p.id = $1 GROUP BY p.id, s.title`, [id]);
+  return result.rows[0] || null;
+}
+
+app.get('/api/admin/projects/:id', authenticateToken, async (req, res) => {
+  if (!isUuid(req.params.id)) return res.status(404).json({ message: 'Project not found.' });
+  try {
+    const project = await fetchProjectForAdmin(req.params.id);
+    if (!project) return res.status(404).json({ message: 'Project not found.' });
+    return res.json(project);
+  } catch (error: any) {
+    return res.status(500).json({ message: error.message });
+  }
+});
+
+app.post('/api/admin/projects', authenticateToken, async (req, res) => {
+  const { service_id, title, description } = req.body;
+  const cleanTitle = typeof title === 'string' ? title.trim() : '';
+  if (!cleanTitle || cleanTitle.length > 150) {
+    return res.status(400).json({ message: 'Project title is required (max 150 characters).' });
+  }
+  if (!isUuid(service_id)) return res.status(400).json({ message: 'A related service is required.' });
+  if (typeof description === 'string' && description.length > 2000) {
+    return res.status(400).json({ message: 'Description is too long (max 2000 characters).' });
+  }
+  try {
+    const svc = await pool.query('SELECT 1 FROM services WHERE id = $1', [service_id]);
+    if (svc.rowCount === 0) return res.status(400).json({ message: 'Selected service does not exist.' });
+    // New projects always start as drafts; they are published once images are attached.
+    const id = crypto.randomUUID();
+    await pool.query(
+      `INSERT INTO projects (id, service_id, title, description, status) VALUES ($1, $2, $3, $4, 'draft')`,
+      [id, service_id, cleanTitle, (description || '').trim() || null]
+    );
+    return res.status(201).json(await fetchProjectForAdmin(id));
+  } catch (error: any) {
+    return res.status(500).json({ message: error.message });
+  }
+});
+
+app.put('/api/admin/projects/:id', authenticateToken, async (req, res) => {
+  if (!isUuid(req.params.id)) return res.status(404).json({ message: 'Project not found.' });
+  const { service_id, title, description, status } = req.body;
+  const cleanTitle = typeof title === 'string' ? title.trim() : '';
+  if (!cleanTitle || cleanTitle.length > 150) {
+    return res.status(400).json({ message: 'Project title is required (max 150 characters).' });
+  }
+  if (!isUuid(service_id)) return res.status(400).json({ message: 'A related service is required.' });
+  if (status !== 'draft' && status !== 'published') {
+    return res.status(400).json({ message: "Status must be 'draft' or 'published'." });
+  }
+  if (typeof description === 'string' && description.length > 2000) {
+    return res.status(400).json({ message: 'Description is too long (max 2000 characters).' });
+  }
+  try {
+    const svc = await pool.query('SELECT 1 FROM services WHERE id = $1', [service_id]);
+    if (svc.rowCount === 0) return res.status(400).json({ message: 'Selected service does not exist.' });
+    if (status === 'published') {
+      const imgCount = await pool.query('SELECT COUNT(*)::int AS n FROM project_images WHERE project_id = $1', [req.params.id]);
+      if (imgCount.rows[0].n === 0) {
+        return res.status(400).json({ message: 'Add at least one image before publishing this project.' });
+      }
+    }
+    const result = await pool.query(
+      `UPDATE projects SET service_id = $1, title = $2, description = $3, status = $4, updated_at = NOW() WHERE id = $5`,
+      [service_id, cleanTitle, (description || '').trim() || null, status, req.params.id]
+    );
+    if (result.rowCount === 0) return res.status(404).json({ message: 'Project not found.' });
+    return res.json(await fetchProjectForAdmin(req.params.id));
+  } catch (error: any) {
+    return res.status(500).json({ message: error.message });
+  }
+});
+
+app.delete('/api/admin/projects/:id', authenticateToken, async (req, res) => {
+  if (!isUuid(req.params.id)) return res.status(404).json({ message: 'Project not found.' });
+  try {
+    const images = await pool.query('SELECT storage_path FROM project_images WHERE project_id = $1', [req.params.id]);
+    const result = await pool.query('DELETE FROM projects WHERE id = $1', [req.params.id]);
+    if (result.rowCount === 0) return res.status(404).json({ message: 'Project not found.' });
+    await removeStoredImages(images.rows.map(r => r.storage_path));
+    return res.sendStatus(204);
+  } catch (error: any) {
+    return res.status(500).json({ message: error.message });
+  }
+});
+
+// Upload ONE image to a project (the admin UI uploads files one by one to show per-file progress)
+app.post('/api/admin/projects/:id/images', authenticateToken, singleProjectImage, async (req: any, res) => {
+  if (!isUuid(req.params.id)) return res.status(404).json({ message: 'Project not found.' });
+  if (!req.file) return res.status(400).json({ message: 'No image uploaded.' });
+  try {
+    const exists = await pool.query('SELECT 1 FROM projects WHERE id = $1', [req.params.id]);
+    if (exists.rowCount === 0) return res.status(404).json({ message: 'Project not found.' });
+
+    const stored = await storeProjectImage(req.params.id, req.file);
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT 1 FROM projects WHERE id = $1 FOR UPDATE', [req.params.id]);
+      const stats = await client.query(
+        'SELECT COUNT(*)::int AS n, COALESCE(MAX(display_order), -1) AS max_order FROM project_images WHERE project_id = $1',
+        [req.params.id]
+      );
+      const isFirst = stats.rows[0].n === 0;
+      const imageId = crypto.randomUUID();
+      await client.query(
+        `INSERT INTO project_images (id, project_id, image_url, storage_path, is_main_image, display_order)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [imageId, req.params.id, stored.imageUrl, stored.storagePath, isFirst, stats.rows[0].max_order + 1]
+      );
+      await client.query('UPDATE projects SET updated_at = NOW() WHERE id = $1', [req.params.id]);
+      await client.query('COMMIT');
+      return res.status(201).json({ id: imageId, image_url: stored.imageUrl, is_main_image: isFirst });
+    } catch (dbErr) {
+      await client.query('ROLLBACK');
+      await removeStoredImages([stored.storagePath]);
+      throw dbErr;
+    } finally {
+      client.release();
+    }
+  } catch (error: any) {
+    return res.status(error.status || 500).json({ message: error.message });
+  }
+});
+
+// Replace the file of an existing image (keeps its position and main flag)
+app.put('/api/admin/projects/:id/images/:imageId/file', authenticateToken, singleProjectImage, async (req: any, res) => {
+  if (!isUuid(req.params.id) || !isUuid(req.params.imageId)) return res.status(404).json({ message: 'Image not found.' });
+  if (!req.file) return res.status(400).json({ message: 'No image uploaded.' });
+  try {
+    const existing = await pool.query('SELECT storage_path FROM project_images WHERE id = $1 AND project_id = $2', [req.params.imageId, req.params.id]);
+    if (existing.rowCount === 0) return res.status(404).json({ message: 'Image not found.' });
+
+    const stored = await storeProjectImage(req.params.id, req.file);
+    await pool.query('UPDATE project_images SET image_url = $1, storage_path = $2 WHERE id = $3', [stored.imageUrl, stored.storagePath, req.params.imageId]);
+    await pool.query('UPDATE projects SET updated_at = NOW() WHERE id = $1', [req.params.id]);
+    await removeStoredImages([existing.rows[0].storage_path]);
+    return res.json({ id: req.params.imageId, image_url: stored.imageUrl });
+  } catch (error: any) {
+    return res.status(error.status || 500).json({ message: error.message });
+  }
+});
+
+// Choose the main / cover image
+app.put('/api/admin/projects/:id/images/:imageId/main', authenticateToken, async (req, res) => {
+  if (!isUuid(req.params.id) || !isUuid(req.params.imageId)) return res.status(404).json({ message: 'Image not found.' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const exists = await client.query('SELECT 1 FROM project_images WHERE id = $1 AND project_id = $2', [req.params.imageId, req.params.id]);
+    if (exists.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ message: 'Image not found.' });
+    }
+    await client.query('UPDATE project_images SET is_main_image = FALSE WHERE project_id = $1 AND is_main_image', [req.params.id]);
+    await client.query('UPDATE project_images SET is_main_image = TRUE WHERE id = $1', [req.params.imageId]);
+    await client.query('UPDATE projects SET updated_at = NOW() WHERE id = $1', [req.params.id]);
+    await client.query('COMMIT');
+    return res.sendStatus(204);
+  } catch (error: any) {
+    await client.query('ROLLBACK');
+    return res.status(500).json({ message: error.message });
+  } finally {
+    client.release();
+  }
+});
+
+// Persist drag-and-drop order: body { order: [imageId, ...] } must list every image of the project
+app.put('/api/admin/projects/:id/images-order', authenticateToken, async (req, res) => {
+  if (!isUuid(req.params.id)) return res.status(404).json({ message: 'Project not found.' });
+  const order = req.body?.order;
+  if (!Array.isArray(order) || !order.every(isUuid) || new Set(order).size !== order.length) {
+    return res.status(400).json({ message: 'order must be a list of unique image ids.' });
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const current = await client.query('SELECT id FROM project_images WHERE project_id = $1', [req.params.id]);
+    const currentIds = new Set(current.rows.map(r => r.id));
+    if (currentIds.size !== order.length || !order.every(id => currentIds.has(id))) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ message: 'order must contain exactly the images of this project.' });
+    }
+    for (let i = 0; i < order.length; i++) {
+      await client.query('UPDATE project_images SET display_order = $1 WHERE id = $2 AND project_id = $3', [i, order[i], req.params.id]);
+    }
+    await client.query('UPDATE projects SET updated_at = NOW() WHERE id = $1', [req.params.id]);
+    await client.query('COMMIT');
+    return res.sendStatus(204);
+  } catch (error: any) {
+    await client.query('ROLLBACK');
+    return res.status(500).json({ message: error.message });
+  } finally {
+    client.release();
+  }
+});
+
+app.delete('/api/admin/projects/:id/images/:imageId', authenticateToken, async (req, res) => {
+  if (!isUuid(req.params.id) || !isUuid(req.params.imageId)) return res.status(404).json({ message: 'Image not found.' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const del = await client.query(
+      'DELETE FROM project_images WHERE id = $1 AND project_id = $2 RETURNING storage_path, is_main_image',
+      [req.params.imageId, req.params.id]
+    );
+    if (del.rowCount === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ message: 'Image not found.' });
+    }
+    // Keep a cover image: promote the first remaining image if the main one was removed
+    const remaining = await client.query('SELECT id FROM project_images WHERE project_id = $1 ORDER BY display_order, created_at', [req.params.id]);
+    if (del.rows[0].is_main_image && remaining.rowCount) {
+      await client.query('UPDATE project_images SET is_main_image = TRUE WHERE id = $1', [remaining.rows[0].id]);
+    }
+    // A project with no images cannot stay published
+    if (remaining.rowCount === 0) {
+      await client.query(`UPDATE projects SET status = 'draft' WHERE id = $1`, [req.params.id]);
+    }
+    await client.query('UPDATE projects SET updated_at = NOW() WHERE id = $1', [req.params.id]);
+    await client.query('COMMIT');
+    await removeStoredImages([del.rows[0].storage_path]);
+    return res.sendStatus(204);
+  } catch (error: any) {
+    await client.query('ROLLBACK');
+    return res.status(500).json({ message: error.message });
+  } finally {
+    client.release();
+  }
+});
+
+/* ==========================================================================
+   BOOKING PDF EXPORT (admin only)
+   ========================================================================== */
+
+app.get('/api/bookings/:id/pdf', authenticateToken, async (req, res) => {
+  if (!isUuid(req.params.id)) return res.status(404).json({ message: 'Booking not found.' });
+  try {
+    const result = await pool.query('SELECT * FROM bookings WHERE id = $1', [req.params.id]);
+    if (result.rowCount === 0) return res.status(404).json({ message: 'Booking not found.' });
+    const b = result.rows[0];
+
+    const pdf = await buildBookingPdf(b);
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="booking-CGL-${String(b.id).split('-')[0].toUpperCase()}.pdf"`);
+    res.setHeader('Content-Length', pdf.length.toString());
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.end(pdf);
+  } catch (error: any) {
+    console.error('PDF generation error:', error);
+    return res.status(500).json({ message: error.message });
+  }
 });
 
 /* ==========================================================================
