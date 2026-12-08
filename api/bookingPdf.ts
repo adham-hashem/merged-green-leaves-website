@@ -1,5 +1,5 @@
 import PDFDocument from 'pdfkit';
-import { LOGO_PNG_BASE64 } from './logoData';
+import { LOGO_PNG_BASE64 } from './logoData.js';
 
 /** Builds the single-booking A4 PDF for the admin "Download PDF" button. */
 export async function buildBookingPdf(b: any): Promise<Buffer> {

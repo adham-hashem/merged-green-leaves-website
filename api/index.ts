@@ -9,7 +9,7 @@ import crypto from 'crypto';
 import dotenv from 'dotenv';
 import fs from 'fs';
 import path from 'path';
-import { buildBookingPdf } from './bookingPdf';
+import { buildBookingPdf } from './bookingPdf.js';
 
 dotenv.config();
 
