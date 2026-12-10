@@ -10,8 +10,8 @@ import dotenv from 'dotenv';
 import fs from 'fs';
 import path from 'path';
 import { buildBookingPdf } from './bookingPdf.js';
-import { initWorksSchema, registerWorksRoutes } from './works.js';
-import { initMagazineSchema, registerMagazineRoutes } from './magazine.js';
+import { initWorksSchema, registerWorksRoutes } from './_lib/works.js';
+import { initMagazineSchema, registerMagazineRoutes } from './_lib/magazine.js';
 
 dotenv.config();
 
