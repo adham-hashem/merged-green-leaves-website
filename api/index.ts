@@ -1457,8 +1457,13 @@ const extraDeps = {
   removeStoredImages,
   singleImage: singleProjectImage,
 };
-registerWorksRoutes(extraDeps);
-const magazineApi = registerMagazineRoutes(extraDeps);
+let magazineApi: { publishedSlugs: () => Promise<any[]> } = { publishedSlugs: async () => [] };
+try {
+  registerWorksRoutes(extraDeps);
+  magazineApi = registerMagazineRoutes(extraDeps);
+} catch (e) {
+  console.error('Works/magazine routes failed to register:', e);
+}
 
 /* ==========================================================================
    BOOKING PDF EXPORT (admin only)

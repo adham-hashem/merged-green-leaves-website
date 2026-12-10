@@ -1,5 +1,4 @@
 import crypto from 'crypto';
-import sanitizeHtml from 'sanitize-html';
 import type { PoolClient } from 'pg';
 import type { ExtraDeps } from './works.js';
 import { MAGAZINE_ARTICLES, MAGAZINE_CATEGORIES, MAGAZINE_DEFAULTS } from './magazineSeed.js';
@@ -16,7 +15,22 @@ export const slugify = (s: string) =>
     .slice(0, 100);
 
 // Article HTML comes from the admin's rich-text editor; it is still sanitised before it is stored or served.
+// sanitize-html is loaded lazily so that a problem loading it can never stop the whole API from starting.
+let sanitizeHtml: any = null;
+export async function loadSanitizer() {
+  if (sanitizeHtml) return;
+  try {
+    sanitizeHtml = (await import('sanitize-html')).default;
+  } catch (e) {
+    console.error('sanitize-html could not be loaded; falling back to plain text only:', e);
+  }
+}
+
 export function cleanArticleHtml(html: string): string {
+  if (!sanitizeHtml) {
+    // Safe fallback: no markup at all (tags stripped), so nothing unsafe can be stored or served
+    return (html || '').replace(/<[^>]*>/g, ' ').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim();
+  }
   return sanitizeHtml(html || '', {
     allowedTags: ['h2', 'h3', 'h4', 'p', 'br', 'strong', 'b', 'em', 'i', 'u', 'ul', 'ol', 'li', 'a', 'blockquote', 'hr', 'figure', 'figcaption', 'img'],
     allowedAttributes: {
@@ -27,7 +41,7 @@ export function cleanArticleHtml(html: string): string {
     allowedSchemesByTag: { img: ['http', 'https'] },
     allowProtocolRelative: false,
     transformTags: {
-      a: (tagName, attribs) => {
+      a: (tagName: string, attribs: Record<string, string>) => {
         const out: Record<string, string> = { href: attribs.href || '' };
         if (/^https?:/i.test(out.href)) {
           out.target = '_blank';
@@ -35,7 +49,7 @@ export function cleanArticleHtml(html: string): string {
         }
         return { tagName, attribs: out };
       },
-      img: (tagName, attribs) => ({ tagName, attribs: { ...attribs, loading: 'lazy' } }),
+      img: (tagName: string, attribs: Record<string, string>) => ({ tagName, attribs: { ...attribs, loading: 'lazy' } }),
     },
   });
 }
@@ -56,6 +70,7 @@ const safeLink = (v: any, fallback: string): string => {
    Schema + one-time seed (additive only)
    -------------------------------------------------------------------------- */
 export async function initMagazineSchema(client: PoolClient) {
+  await loadSanitizer();
   await client.query(`
     CREATE TABLE IF NOT EXISTS magazine_settings (
       id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
