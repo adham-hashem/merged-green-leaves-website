@@ -60,25 +60,45 @@ export async function initWorksSchema(client: PoolClient) {
     [DEFAULT_TITLE, DEFAULT_INTRO]
   );
 
-  // Import the projects that used to be hard-coded in the frontend (only when the table is empty)
+  // Import the projects that used to be hard-coded in the frontend (only when the table is empty).
+  // Bulk + transactional: two queries, and a timeout can never leave a half-imported list behind.
   const count = await client.query('SELECT COUNT(*)::int AS n FROM works_projects');
   if (count.rows[0].n === 0) {
-    for (let i = 0; i < WORKS_SEED.length; i++) {
-      const p = WORKS_SEED[i];
+    try {
+      await client.query('BEGIN');
+      const params: any[] = [];
+      const rows = WORKS_SEED.map((p, i) => {
+        const o = params.length;
+        params.push(crypto.randomUUID(), p.key, p.title, p.description, p.categories, i);
+        return `($${o + 1}, $${o + 2}, $${o + 3}, $${o + 4}, $${o + 5}, TRUE, $${o + 6})`;
+      });
       const ins = await client.query(
         `INSERT INTO works_projects (id, legacy_key, title, description, categories, is_published, display_order)
-         VALUES ($1, $2, $3, $4, $5, TRUE, $6) ON CONFLICT (legacy_key) DO NOTHING RETURNING id`,
-        [crypto.randomUUID(), p.key, p.title, p.description, p.categories, i]
+         VALUES ${rows.join(',')} ON CONFLICT (legacy_key) DO NOTHING RETURNING id, legacy_key`,
+        params
       );
-      if (ins.rowCount) {
-        for (let j = 0; j < p.images.length; j++) {
-          await client.query(
-            `INSERT INTO works_images (id, work_id, image_url, is_main_image, display_order, alt_text)
-             VALUES ($1, $2, $3, $4, $5, $6)`,
-            [crypto.randomUUID(), ins.rows[0].id, p.images[j], p.images[j] === p.main, j, `${p.title} - Cambridge landscaping`]
-          );
-        }
+      const idByKey = new Map<string, string>(ins.rows.map((r) => [r.legacy_key, r.id]));
+      const imgParams: any[] = [];
+      const imgRows: string[] = [];
+      for (const p of WORKS_SEED) {
+        const workId = idByKey.get(p.key);
+        if (!workId) continue;
+        p.images.forEach((url, j) => {
+          const o = imgParams.length;
+          imgParams.push(crypto.randomUUID(), workId, url, url === p.main, j, `${p.title} - Cambridge landscaping`);
+          imgRows.push(`($${o + 1}, $${o + 2}, $${o + 3}, $${o + 4}, $${o + 5}, $${o + 6})`);
+        });
       }
+      if (imgRows.length) {
+        await client.query(
+          `INSERT INTO works_images (id, work_id, image_url, is_main_image, display_order, alt_text) VALUES ${imgRows.join(',')}`,
+          imgParams
+        );
+      }
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
     }
   }
 }

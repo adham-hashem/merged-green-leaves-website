@@ -136,32 +136,55 @@ export async function initMagazineSchema(client: PoolClient) {
   const count = await client.query('SELECT COUNT(*)::int AS n FROM magazine_categories');
   if (count.rows[0].n > 0) return;
 
-  const catIds: Record<string, string> = {};
-  for (let i = 0; i < MAGAZINE_CATEGORIES.length; i++) {
-    const c = MAGAZINE_CATEGORIES[i];
-    const id = crypto.randomUUID();
-    const r = await client.query(
-      `INSERT INTO magazine_categories (id, name, slug, description, display_order) VALUES ($1,$2,$3,$4,$5)
-       ON CONFLICT (slug) DO UPDATE SET slug = EXCLUDED.slug RETURNING id`,
-      [id, c.name, c.slug, c.description, i]
+  // Bulk + transactional seed (a handful of queries, all-or-nothing)
+  try {
+    await client.query('BEGIN');
+    const cParams: any[] = [];
+    const cRows = MAGAZINE_CATEGORIES.map((c, i) => {
+      const o = cParams.length;
+      cParams.push(crypto.randomUUID(), c.name, c.slug, c.description, i);
+      return `($${o + 1}, $${o + 2}, $${o + 3}, $${o + 4}, $${o + 5})`;
+    });
+    const cats = await client.query(
+      `INSERT INTO magazine_categories (id, name, slug, description, display_order) VALUES ${cRows.join(',')}
+       ON CONFLICT (slug) DO UPDATE SET slug = EXCLUDED.slug RETURNING id, name`,
+      cParams
     );
-    catIds[c.name] = r.rows[0].id;
-  }
-  const services = await client.query('SELECT id, title FROM services');
-  for (let i = 0; i < MAGAZINE_ARTICLES.length; i++) {
-    const a = MAGAZINE_ARTICLES[i];
-    const serviceIds = a.services
-      .map((t) => services.rows.find((s) => s.title.toLowerCase() === t.toLowerCase())?.id)
-      .filter(Boolean);
-    const ins = await client.query(
+    const catIds = new Map<string, string>(cats.rows.map((r) => [r.name, r.id]));
+    const services = await client.query('SELECT id, title FROM services');
+
+    const aParams: any[] = [];
+    const aRows = MAGAZINE_ARTICLES.map((a, i) => {
+      const serviceIds = a.services
+        .map((t) => services.rows.find((s) => s.title.toLowerCase() === t.toLowerCase())?.id)
+        .filter(Boolean);
+      const o = aParams.length;
+      aParams.push(crypto.randomUUID(), a.slug, a.title, a.intro, cleanArticleHtml(a.content), a.image, a.imageAlt, !!a.featured, i, a.seoTitle, a.metaDescription, a.focus, a.keywords, serviceIds);
+      return `($${o + 1},$${o + 2},$${o + 3},$${o + 4},$${o + 5},$${o + 6},$${o + 7},'published',$${o + 8},TRUE,$${o + 9},$${o + 10},$${o + 11},$${o + 12},$${o + 13},$${o + 14})`;
+    });
+    const arts = await client.query(
       `INSERT INTO magazine_articles (id, slug, title, intro, content, featured_image_url, featured_image_alt, status,
          is_featured, show_on_home, display_order, seo_title, meta_description, focus_keyword, keywords, related_service_ids)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,'published',$8,TRUE,$9,$10,$11,$12,$13,$14) ON CONFLICT (slug) DO NOTHING RETURNING id`,
-      [crypto.randomUUID(), a.slug, a.title, a.intro, cleanArticleHtml(a.content), a.image, a.imageAlt, !!a.featured, i, a.seoTitle, a.metaDescription, a.focus, a.keywords, serviceIds]
+       VALUES ${aRows.join(',')} ON CONFLICT (slug) DO NOTHING RETURNING id, slug`,
+      aParams
     );
-    if (ins.rowCount && catIds[a.category]) {
-      await client.query('INSERT INTO magazine_article_categories (article_id, category_id) VALUES ($1,$2) ON CONFLICT DO NOTHING', [ins.rows[0].id, catIds[a.category]]);
+    const linkParams: any[] = [];
+    const linkRows: string[] = [];
+    for (const a of MAGAZINE_ARTICLES) {
+      const articleId = arts.rows.find((r) => r.slug === a.slug)?.id;
+      const categoryId = catIds.get(a.category);
+      if (!articleId || !categoryId) continue;
+      const o = linkParams.length;
+      linkParams.push(articleId, categoryId);
+      linkRows.push(`($${o + 1}, $${o + 2})`);
     }
+    if (linkRows.length) {
+      await client.query(`INSERT INTO magazine_article_categories (article_id, category_id) VALUES ${linkRows.join(',')} ON CONFLICT DO NOTHING`, linkParams);
+    }
+    await client.query('COMMIT');
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
   }
 }
 
