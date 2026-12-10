@@ -10,6 +10,8 @@ import dotenv from 'dotenv';
 import fs from 'fs';
 import path from 'path';
 import { buildBookingPdf } from './bookingPdf.js';
+import { initWorksSchema, registerWorksRoutes } from './works.js';
+import { initMagazineSchema, registerMagazineRoutes } from './magazine.js';
 
 dotenv.config();
 
@@ -285,6 +287,10 @@ async function initDb() {
       UPDATE services SET content = 'Grounds maintenance and commercial landscaping. We maintain business parks, schools, retail yards, residential estates, and shared spaces. Our team delivers professional, reliable garden maintenance to keep commercial sites clean and inviting.' WHERE title = 'Commercial Sites' AND content IS NULL;
     `);
 
+    // Our Works + Magazine: isolated so a problem here can never take the rest of the API down
+    try { await initWorksSchema(client); } catch (e) { console.error('Works schema init failed:', e); }
+    try { await initMagazineSchema(client); } catch (e) { console.error('Magazine schema init failed:', e); }
+
     isDbInitialized = true;
   } catch (err) {
     console.error('Error during DB init/seeding:', err);
@@ -407,6 +413,26 @@ app.get(['/sitemap.xml', '/api/sitemap.xml'], async (req, res) => {
       xml += `  </url>\n`;
     });
 
+    // Published magazine articles
+    try {
+      for (const a of await magazineApi.publishedSlugs()) {
+        xml += `  <url>
+`;
+        xml += `    <loc>${baseUrl}/magazine/${a.slug}</loc>
+`;
+        xml += `    <lastmod>${new Date(a.updated_at).toISOString().slice(0, 10)}</lastmod>
+`;
+        xml += `    <changefreq>monthly</changefreq>
+`;
+        xml += `    <priority>0.6</priority>
+`;
+        xml += `  </url>
+`;
+      }
+    } catch (e) {
+      console.error('Sitemap: magazine articles skipped:', e);
+    }
+
     xml += `</urlset>`;
 
     res.header('Content-Type', 'application/xml');
@@ -428,6 +454,8 @@ app.get('/api/services', async (req, res) => {
       ? 'SELECT * FROM services WHERE is_active = TRUE ORDER BY display_order'
       : 'SELECT * FROM services ORDER BY display_order';
     const result = await pool.query(query);
+    // Public list: let the Vercel edge serve it without waking a cold function every time.
+    if (activeOnly) res.set('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=600');
     return res.json(result.rows);
   } catch (error: any) {
     return res.status(500).json({ message: error.message });
@@ -1090,7 +1118,7 @@ async function ensureProjectBucket() {
   projectBucketReady = true;
 }
 
-async function storeProjectImage(projectId: string, file: Express.Multer.File) {
+async function storeProjectImage(projectId: string, file: Express.Multer.File, folder = 'projects') {
   const detected = detectImageType(file.buffer);
   if (!detected) {
     const err: any = new Error('Only JPG, PNG and WebP images are allowed.');
@@ -1098,7 +1126,7 @@ async function storeProjectImage(projectId: string, file: Express.Multer.File) {
     throw err;
   }
   await ensureProjectBucket();
-  const storagePath = `projects/${projectId}/${crypto.randomUUID()}.${PROJECT_IMAGE_TYPES[detected]}`;
+  const storagePath = `${folder}/${projectId}/${crypto.randomUUID()}.${PROJECT_IMAGE_TYPES[detected]}`;
   const { error } = await supabase!.storage.from(PROJECT_BUCKET).upload(storagePath, file.buffer, {
     contentType: detected,
     cacheControl: '31536000',
@@ -1416,6 +1444,21 @@ app.delete('/api/admin/projects/:id/images/:imageId', authenticateToken, async (
     client.release();
   }
 });
+
+/* ==========================================================================
+   OUR WORKS + MAGAZINE (own modules)
+   ========================================================================== */
+const extraDeps = {
+  app,
+  pool,
+  authenticateToken,
+  isUuid,
+  storeImage: (folder: string, ownerId: string, file: Express.Multer.File) => storeProjectImage(ownerId, file, folder),
+  removeStoredImages,
+  singleImage: singleProjectImage,
+};
+registerWorksRoutes(extraDeps);
+const magazineApi = registerMagazineRoutes(extraDeps);
 
 /* ==========================================================================
    BOOKING PDF EXPORT (admin only)

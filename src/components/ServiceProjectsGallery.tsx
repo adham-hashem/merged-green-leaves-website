@@ -217,7 +217,7 @@ export default function ServiceProjectsGallery({ serviceId }: { serviceId: strin
   if (projects.length === 0) return null;
 
   return (
-    <section className="mt-12" aria-labelledby="recent-projects-heading">
+    <section className="mt-10 pt-8 border-t border-green-100" aria-labelledby="recent-projects-heading">
       <div className="flex items-center gap-3 mb-6">
         <Images className="text-green-600" size={26} />
         <h2 id="recent-projects-heading" className="text-2xl sm:text-3xl font-bold text-gray-800">

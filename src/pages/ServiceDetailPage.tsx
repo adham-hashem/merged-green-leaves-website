@@ -274,159 +274,154 @@ export default function ServiceDetailPage() {
           </div>
         </div>
 
-        {/* Content Section */}
-        <div className="bg-gradient-to-b from-white to-green-50 py-16 sm:py-24">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
-              
-              {/* Detailed Content Left Column */}
-              <div className="lg:col-span-2 space-y-8 bg-white rounded-3xl p-8 sm:p-12 shadow-sm border border-gray-100">
-                <div className="flex items-center gap-3 border-b pb-6">
-                  <LucideIcons.Leaf className="text-green-600" size={24} />
-                  <h2 className="text-2xl font-bold text-gray-800">Service Overview & Details</h2>
-                </div>
+        {/* Content Section: overview → projects → contact → guarantee */}
+        <div className="bg-gradient-to-b from-white to-green-50 py-10 sm:py-14">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
 
-                <div className="prose prose-green max-w-none text-gray-600 leading-relaxed space-y-6">
-                  {service.content ? (
-                    service.content.split('\n').map((paragraph, index) => {
-                      const trimmed = paragraph.trim();
-                      if (!trimmed) return null;
-                      
-                      // Check for bullet lists (starting with - or *)
-                      if (trimmed.startsWith('-') || trimmed.startsWith('*')) {
-                        return (
-                          <div key={index} className="flex items-start gap-2.5 my-2">
-                            <span className="w-1.5 h-1.5 bg-green-500 rounded-full mt-2.5 flex-shrink-0"></span>
-                            <span>{trimmed.substring(1).trim()}</span>
-                          </div>
-                        );
-                      }
-                      
-                      return (
-                        <p key={index} className="text-lg">
-                          {trimmed}
-                        </p>
-                      );
-                    })
-                  ) : (
-                    <p className="text-lg">
-                      {service.description || 'No detailed content has been provided for this service yet. Please contact us to find out more details about how we can help you with your project.'}
-                    </p>
-                  )}
-                </div>
-
-                {relatedServices.length > 0 && (
-                  <p className="text-sm text-gray-500">
-                    Related services:{' '}
-                    {relatedServices.map((related, i) => (
-                      <span key={related.id}>
-                        {i > 0 && ' · '}
-                        <Link to={`/services/${related.id}`} className="text-green-600 hover:text-green-700 font-semibold">
-                          {related.title}
-                        </Link>
-                      </span>
-                    ))}
-                  </p>
-                )}
-
-                {/* Back to list */}
-                <div className="pt-6 border-t flex flex-col sm:flex-row gap-4 items-center justify-between">
-                  <Link
-                    to="/"
-                    className="text-green-600 hover:text-green-700 font-bold flex items-center gap-2 transition-colors"
-                  >
-                    <LucideIcons.ChevronLeft size={18} />
-                    Back to All Services
-                  </Link>
-                  
-                  <span className="text-xs text-gray-400">
-                    Cambridge Green Leaves • Available in Cambridge and surroundings
-                  </span>
-                </div>
+            {/* Service Overview & Details */}
+            <section aria-labelledby="service-overview">
+              <div className="flex items-center gap-3 border-b border-green-100 pb-4 mb-5">
+                <LucideIcons.Leaf className="text-green-600" size={24} />
+                <h2 id="service-overview" className="text-2xl font-bold text-gray-800">Service Overview & Details</h2>
               </div>
 
-              {/* Call To Action Sidebar */}
-              <div className="space-y-6">
-                {/* Contact Card */}
-                <div className="bg-gradient-to-br from-gray-900 to-gray-950 text-white rounded-3xl p-8 shadow-xl relative overflow-hidden border border-gray-800">
-                  <div className="absolute inset-0 opacity-10 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-yellow-400 via-transparent to-transparent"></div>
-                  
-                  <h3 className="text-xl font-bold mb-4 relative z-10">Need a Professional Quote?</h3>
-                  <p className="text-gray-300 text-sm mb-6 leading-relaxed relative z-10">
+              <div className="max-w-none text-gray-600 leading-relaxed space-y-4">
+                {service.content ? (
+                  service.content.split('\n').map((paragraph, index) => {
+                    const trimmed = paragraph.trim();
+                    if (!trimmed) return null;
+
+                    // Check for bullet lists (starting with - or *)
+                    if (trimmed.startsWith('-') || trimmed.startsWith('*')) {
+                      return (
+                        <div key={index} className="flex items-start gap-2.5 my-1">
+                          <span className="w-1.5 h-1.5 bg-green-500 rounded-full mt-2.5 flex-shrink-0"></span>
+                          <span>{trimmed.substring(1).trim()}</span>
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <p key={index} className="text-base sm:text-lg">
+                        {trimmed}
+                      </p>
+                    );
+                  })
+                ) : (
+                  <p className="text-base sm:text-lg">
+                    {service.description || 'No detailed content has been provided for this service yet. Please contact us to find out more details about how we can help you with your project.'}
+                  </p>
+                )}
+              </div>
+
+              {relatedServices.length > 0 && (
+                <p className="text-sm text-gray-500 mt-5">
+                  Related services:{' '}
+                  {relatedServices.map((related, i) => (
+                    <span key={related.id}>
+                      {i > 0 && ' · '}
+                      <Link to={`/services/${related.id}`} className="text-green-600 hover:text-green-700 font-semibold">
+                        {related.title}
+                      </Link>
+                    </span>
+                  ))}
+                </p>
+              )}
+            </section>
+
+            {/* Projects gallery: only this service's published projects (renders nothing when empty) */}
+            <ServiceProjectsGallery serviceId={service.id} />
+
+            {/* Contact & Professional Quote */}
+            <section className="mt-10 bg-gradient-to-br from-gray-900 to-gray-950 text-white rounded-2xl p-6 sm:p-8 shadow-lg relative overflow-hidden border border-gray-800">
+              <div className="absolute inset-0 opacity-10 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-yellow-400 via-transparent to-transparent"></div>
+
+              <div className="relative z-10 grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-10 items-center">
+                <div>
+                  <h3 className="text-xl font-bold mb-2">Need a Professional Quote?</h3>
+                  <p className="text-gray-300 text-sm leading-relaxed mb-5">
                     We offer free consultations and transparent pricing for all our {service.title.toLowerCase()} services in Cambridge.
                   </p>
-
-                  <div className="space-y-4 relative z-10 mb-8">
-                    <div className="flex items-center gap-3">
-                      <div className="bg-white/10 p-2.5 rounded-xl text-green-400">
-                        <LucideIcons.Phone size={18} />
-                      </div>
-                      <div>
-                        <p className="text-xs text-gray-400">Call Us Directly</p>
-                        <a href="tel:07961228431" className="text-lg font-bold hover:text-green-400 transition-colors">07961228431</a>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                      <div className="bg-white/10 p-2.5 rounded-xl text-yellow-400">
-                        <LucideIcons.Mail size={18} />
-                      </div>
-                      <div>
-                        <p className="text-xs text-gray-400">Send an Email</p>
-                        <a href="mailto:greenleaves132@hotmail.co.uk" className="text-sm font-semibold hover:text-yellow-400 transition-colors">greenleaves132@hotmail.co.uk</a>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                      <div className="bg-white/10 p-2.5 rounded-xl text-green-400">
-                        <LucideIcons.MapPin size={18} />
-                      </div>
-                      <div>
-                        <p className="text-xs text-gray-400">Service Coverage</p>
-                        <p className="text-sm font-semibold">Cambridge & Surrounding Areas</p>
-                      </div>
-                    </div>
-                  </div>
-
                   <Link
                     to={`/?service=${encodeURIComponent(service.title)}#booking`}
-                    className="block w-full bg-gradient-to-r from-green-600 to-green-500 hover:from-green-700 hover:to-green-600 text-center font-bold py-4 rounded-2xl transition-all shadow-lg hover:shadow-green-500/20 relative z-10"
+                    className="inline-block bg-gradient-to-r from-green-600 to-green-500 hover:from-green-700 hover:to-green-600 text-center font-bold py-3 px-8 rounded-xl transition-all shadow-lg hover:shadow-green-500/20"
                   >
                     Book {service.title} Now
                   </Link>
                 </div>
 
-                {/* Assurance Card */}
-                <div className="bg-white rounded-3xl p-6 shadow-sm border border-gray-100 space-y-4">
-                  <h4 className="font-bold text-gray-800 flex items-center gap-2">
-                    <LucideIcons.ShieldCheck className="text-green-600" size={20} />
-                    Our Service Guarantee
-                  </h4>
-                  <ul className="text-sm text-gray-600 space-y-2.5">
-                    <li className="flex items-start gap-2">
-                      <span className="text-green-600 mt-0.5">✓</span>
-                      <span>100% Customer Satisfaction Guarantee</span>
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <span className="text-green-600 mt-0.5">✓</span>
-                      <span>Experienced and Qualified Specialists</span>
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <span className="text-green-600 mt-0.5">✓</span>
-                      <span>High-Quality Materials & Equipment</span>
-                    </li>
-                    <li className="flex items-start gap-2">
-                      <span className="text-green-600 mt-0.5">✓</span>
-                      <span>Fully Insured & Local Family Business</span>
-                    </li>
-                  </ul>
+                <div className="space-y-3">
+                  <div className="flex items-center gap-3">
+                    <div className="bg-white/10 p-2.5 rounded-xl text-green-400">
+                      <LucideIcons.Phone size={18} />
+                    </div>
+                    <div>
+                      <p className="text-xs text-gray-400">Call Us Directly</p>
+                      <a href="tel:07961228431" className="text-lg font-bold hover:text-green-400 transition-colors">07961228431</a>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <div className="bg-white/10 p-2.5 rounded-xl text-yellow-400">
+                      <LucideIcons.Mail size={18} />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs text-gray-400">Send an Email</p>
+                      <a href="mailto:greenleaves132@hotmail.co.uk" className="text-sm font-semibold hover:text-yellow-400 transition-colors break-all">greenleaves132@hotmail.co.uk</a>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <div className="bg-white/10 p-2.5 rounded-xl text-green-400">
+                      <LucideIcons.MapPin size={18} />
+                    </div>
+                    <div>
+                      <p className="text-xs text-gray-400">Service Coverage</p>
+                      <p className="text-sm font-semibold">Cambridge & Surrounding Areas</p>
+                    </div>
+                  </div>
                 </div>
               </div>
+            </section>
 
-            </div>
+            {/* Our Service Guarantee */}
+            <section className="mt-10 pt-8 border-t border-green-100">
+              <h4 className="font-bold text-gray-800 flex items-center gap-2 mb-4 text-lg">
+                <LucideIcons.ShieldCheck className="text-green-600" size={22} />
+                Our Service Guarantee
+              </h4>
+              <ul className="text-sm text-gray-600 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2.5">
+                <li className="flex items-start gap-2">
+                  <span className="text-green-600 mt-0.5">✓</span>
+                  <span>100% Customer Satisfaction Guarantee</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="text-green-600 mt-0.5">✓</span>
+                  <span>Experienced and Qualified Specialists</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="text-green-600 mt-0.5">✓</span>
+                  <span>High-Quality Materials & Equipment</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="text-green-600 mt-0.5">✓</span>
+                  <span>Fully Insured & Local Family Business</span>
+                </li>
+              </ul>
 
-            {/* Projects gallery: only this service's published projects */}
-            <ServiceProjectsGallery serviceId={service.id} />
+              <div className="mt-6 pt-5 border-t border-green-100 flex flex-col sm:flex-row gap-3 items-center justify-between">
+                <Link
+                  to="/"
+                  className="text-green-600 hover:text-green-700 font-bold flex items-center gap-2 transition-colors"
+                >
+                  <LucideIcons.ChevronLeft size={18} />
+                  Back to All Services
+                </Link>
+                <span className="text-xs text-gray-400">
+                  Cambridge Green Leaves • Available in Cambridge and surroundings
+                </span>
+              </div>
+            </section>
           </div>
         </div>
       </main>

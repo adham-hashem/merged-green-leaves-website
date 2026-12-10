@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { api, getMediaUrl } from '../lib/api';
 import * as LucideIcons from 'lucide-react';
+import servicesSnapshot from '../data/servicesSnapshot.json';
 
 interface ServiceItem {
   id?: string;
@@ -38,8 +39,10 @@ const IMAGE_MAPPING: Record<string, string> = {
 
 export default function Services() {
   const navigate = useNavigate();
-  const [services, setServices] = useState<ServiceItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Render immediately from the bundled snapshot; the live API refreshes it in the background
+  // (previously the section stayed a skeleton until the serverless API answered, incl. cold starts).
+  const [services, setServices] = useState<ServiceItem[]>(servicesSnapshot as ServiceItem[]);
+  const [loading] = useState(false);
 
   useEffect(() => {
     fetchServices();
@@ -51,14 +54,10 @@ export default function Services() {
       if (error) throw error;
       if (data && data.length > 0) {
         setServices(data);
-      } else {
-        setServices(FALLBACK_SERVICES);
       }
     } catch (err) {
       console.error('Error fetching services:', err);
-      setServices(FALLBACK_SERVICES);
-    } finally {
-      setLoading(false);
+      setServices((prev) => (prev.length > 0 ? prev : FALLBACK_SERVICES));
     }
   };
 
@@ -96,7 +95,7 @@ export default function Services() {
   }
 
   return (
-    <section className="py-16 sm:py-24 bg-gradient-to-b from-white to-green-50">
+    <section className="pt-8 sm:pt-12 pb-16 sm:pb-24 bg-gradient-to-b from-white to-green-50">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center mb-16">
           <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-gray-900 mb-4">Our Services</h2>

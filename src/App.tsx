@@ -13,6 +13,7 @@ import { HOME_SEO } from './lib/serviceSeo';
 
 import WorksCarousel from './components/WorksCarousel';
 import GardenCareTips from './components/GardenCareTips';
+import MagazineSection from './components/MagazineSection';
 
 // Lazy load heavy pages for better performance
 const BeforeAfterPage = lazy(() => import('./pages/BeforeAfterPage'));
@@ -23,6 +24,7 @@ const ServiceDetailPage = lazy(() => import('./pages/ServiceDetailPage'));
 const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy'));
 const TermsOfService = lazy(() => import('./pages/TermsOfService'));
 const WorksPage = lazy(() => import('./pages/WorksPage'));
+const MagazineArticlePage = lazy(() => import('./pages/MagazineArticlePage'));
 
 // Loading spinner component
 const PageLoader = () => (
@@ -91,6 +93,7 @@ function PublicSite() {
         <section id="services" className="scroll-mt-[72px]">
           <Services />
         </section>
+        <MagazineSection />
         <section id="works" className="scroll-mt-[72px]">
           <WorksCarousel />
         </section>
@@ -133,6 +136,14 @@ function App() {
             element={
               <Suspense fallback={<PageLoader />}>
                 <ServiceDetailPage />
+              </Suspense>
+            }
+          />
+          <Route
+            path="/magazine/:slug"
+            element={
+              <Suspense fallback={<PageLoader />}>
+                <MagazineArticlePage />
               </Suspense>
             }
           />

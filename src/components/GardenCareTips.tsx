@@ -63,7 +63,7 @@ export default function GardenCareTips() {
 
   return (
     <div
-      className="relative -mt-16 z-20 max-w-2xl mx-auto px-4 sm:px-6 mb-16"
+      className="relative -mt-16 z-20 max-w-2xl mx-auto px-4 sm:px-6 mb-4"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
     >

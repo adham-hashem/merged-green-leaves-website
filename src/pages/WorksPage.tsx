@@ -3,19 +3,48 @@ import { Link } from 'react-router-dom';
 import { X, ChevronLeft, ChevronRight, Leaf, Sparkles, ArrowLeft, Maximize2 } from 'lucide-react';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
-import { worksProjects, allWorksCategories, WorkProject } from '../data/worksData';
+import { worksProjects, allWorksCategories } from '../data/worksData';
+import { api, getMediaUrl } from '../lib/api';
 import { setPageSeo } from '../lib/seo';
+
+// Shape used by this page (built from the database, with the old static list as an offline fallback)
+interface WorkProject {
+  id: string;
+  number: number;
+  title: string;
+  description: string;
+  categories: string[];
+  mainImage: string;
+  images: string[];
+  alts: string[];
+  captions: string[];
+}
+
+const DEFAULT_TITLE = 'Our Completed Projects';
+const DEFAULT_INTRO =
+  'Explore the quality and depth of our craftsmanship. From turfing and paving to entire garden renovations, these projects show our work throughout Cambridge.';
+
+const staticProjects: WorkProject[] = worksProjects.map((p) => ({
+  ...p,
+  alts: p.images.map(() => `${p.title} - Cambridge landscaping`),
+  captions: p.images.map(() => ''),
+}));
 
 export default function WorksPage() {
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [filteredProjects, setFilteredProjects] = useState<WorkProject[]>([]);
+  const [allProjects, setAllProjects] = useState<WorkProject[]>([]);
+  const [loadingProjects, setLoadingProjects] = useState(true);
+  const [pageTitle, setPageTitle] = useState(DEFAULT_TITLE);
+  const [pageIntro, setPageIntro] = useState(DEFAULT_INTRO);
   
   // Lightbox States
   const [activeProject, setActiveProject] = useState<WorkProject | null>(null);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
 
   // Helper to prepend import.meta.env.BASE_URL so images load properly in subfolders/all platforms
-  const resolveAssetUrl = (path: string) => {
+  const resolveAssetUrl = (path: string, width = 900) => {
+    if (/^https?:\/\//i.test(path)) return getMediaUrl(path, width);
     const base = import.meta.env.BASE_URL || '/';
     const cleanPath = path.startsWith('/') ? path.slice(1) : path;
     const cleanBase = base.endsWith('/') ? base : `${base}/`;
@@ -33,17 +62,51 @@ export default function WorksPage() {
     window.scrollTo(0, 0);
   }, []);
 
+  // Load page text + published projects (in the admin-chosen order) from the database
+  useEffect(() => {
+    let cancelled = false;
+    api.works.getPublic().then(({ data, error }) => {
+      if (cancelled) return;
+      if (error || !data) {
+        setAllProjects(staticProjects); // offline / API problem: keep showing the original gallery
+      } else {
+        setPageTitle(data.settings.page_title || DEFAULT_TITLE);
+        setPageIntro(data.settings.page_intro || DEFAULT_INTRO);
+        setAllProjects(
+          data.projects.map((p, i) => ({
+            id: p.id,
+            number: i + 1,
+            title: p.title,
+            description: p.description || '',
+            categories: p.categories || [],
+            mainImage: p.images[0]?.image_url || '',
+            images: p.images.map((img) => img.image_url),
+            alts: p.images.map((img) => img.alt_text || `${p.title} - Cambridge landscaping`),
+            captions: p.images.map((img) => img.caption || ''),
+          }))
+        );
+      }
+      setLoadingProjects(false);
+    });
+    return () => { cancelled = true; };
+  }, []);
+
+  // Filter chips: the usual services first, then any extra category the admin added
+  const categoryList = (() => {
+    const used = new Set(allProjects.flatMap((p) => p.categories));
+    const known = allWorksCategories.filter((c) => c !== 'All' && used.has(c));
+    const extra = Array.from(used).filter((c) => !allWorksCategories.includes(c));
+    return ['All', ...known, ...extra];
+  })();
+
   // Filter projects when category changes
   useEffect(() => {
     if (selectedCategory === 'All') {
-      setFilteredProjects(worksProjects);
+      setFilteredProjects(allProjects);
     } else {
-      const filtered = worksProjects.filter((project) =>
-        project.categories.includes(selectedCategory)
-      );
-      setFilteredProjects(filtered);
+      setFilteredProjects(allProjects.filter((project) => project.categories.includes(selectedCategory)));
     }
-  }, [selectedCategory]);
+  }, [selectedCategory, allProjects]);
 
   // Lightbox Navigation Functions
   const handleOpenLightbox = (project: WorkProject, imgIndex: number = 0) => {
@@ -109,12 +172,11 @@ export default function WorksPage() {
             
             <div className="flex items-center justify-center gap-2 mb-4">
               <Leaf className="w-10 h-10 text-yellow-400 animate-pulse" />
-              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight">Our Completed Projects</h1>
+              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight">{pageTitle}</h1>
             </div>
             
             <p className="text-lg sm:text-xl text-green-100 max-w-3xl mx-auto leading-relaxed">
-              Explore the quality and depth of our craftsmanship. From turfing and paving to entire garden renovations, these projects show our work throughout Cambridge.
-            </p>
+              {pageIntro}</p>
           </div>
         </div>
 
@@ -128,7 +190,7 @@ export default function WorksPage() {
                 Filter Projects by Service
               </h3>
               <div className="flex flex-wrap justify-center gap-2 sm:gap-3 max-w-4xl mx-auto">
-                {allWorksCategories.map((category) => (
+                {categoryList.map((category) => (
                   <button
                     key={category}
                     onClick={() => setSelectedCategory(category)}
@@ -145,7 +207,16 @@ export default function WorksPage() {
             </div>
 
             {/* Project Grid */}
-            {filteredProjects.length === 0 ? (
+            {loadingProjects ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8" aria-busy="true">
+                {[0, 1, 2].map((n) => (
+                  <div key={n} className="bg-white rounded-3xl overflow-hidden border border-gray-100 shadow-md">
+                    <div className="aspect-[4/3] bg-gray-100 animate-pulse" />
+                    <div className="p-6 space-y-3"><div className="h-5 w-2/3 bg-gray-100 animate-pulse rounded" /><div className="h-4 w-full bg-gray-100 animate-pulse rounded" /></div>
+                  </div>
+                ))}
+              </div>
+            ) : filteredProjects.length === 0 ? (
               <div className="text-center py-16 bg-white rounded-3xl border border-gray-100 shadow-sm max-w-md mx-auto">
                 <Leaf className="w-12 h-12 text-gray-300 mx-auto mb-4" />
                 <h3 className="text-xl font-bold text-gray-800 mb-2">No projects found</h3>
@@ -170,8 +241,8 @@ export default function WorksPage() {
                       onClick={() => handleOpenLightbox(project, 0)}
                     >
                       <img
-                        src={resolveAssetUrl(project.mainImage)}
-                        alt={`${project.title} - Cambridge landscaping`}
+                        src={resolveAssetUrl(project.mainImage, 800)}
+                        alt={project.alts[0] || `${project.title} - Cambridge landscaping`}
                         className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 ease-out"
                         loading="lazy"
                       />
@@ -227,7 +298,7 @@ export default function WorksPage() {
                                 onClick={() => handleOpenLightbox(project, idx)}
                                 className="relative w-12 h-12 rounded-lg overflow-hidden border border-gray-200 hover:border-green-600 transition-all flex-shrink-0 cursor-pointer"
                               >
-                                <img src={resolveAssetUrl(img)} alt="" className="w-full h-full object-cover" />
+                                <img src={resolveAssetUrl(img, 120)} alt={project.alts[idx] || ''} loading="lazy" className="w-full h-full object-cover" />
                               </button>
                             ))}
                           </div>
@@ -293,8 +364,8 @@ export default function WorksPage() {
             >
               <img
                 key={`${activeProject.id}-${activeImageIndex}`}
-                src={resolveAssetUrl(activeProject.images[activeImageIndex])}
-                alt={`${activeProject.title} - view`}
+                src={resolveAssetUrl(activeProject.images[activeImageIndex], 1600)}
+                alt={activeProject.alts[activeImageIndex] || `${activeProject.title} - view`}
                 className="max-w-full max-h-full object-contain rounded-lg shadow-2xl animate-in zoom-in-95 duration-450"
               />
             </div>
@@ -318,7 +389,7 @@ export default function WorksPage() {
           >
             {/* Description display in lightbox */}
             <p className="text-gray-300 text-xs md:text-sm text-center font-medium max-w-md line-clamp-2 md:line-clamp-none drop-shadow-sm">
-              {activeProject.description}
+              {activeProject.captions[activeImageIndex] || activeProject.description}
             </p>
 
             {/* Thumbnails strip */}
@@ -334,7 +405,7 @@ export default function WorksPage() {
                         isCurrent ? 'border-yellow-400 scale-110 shadow-lg' : 'border-white/20 hover:border-white/50 opacity-60 hover:opacity-90'
                       }`}
                     >
-                      <img src={resolveAssetUrl(img)} alt="" className="w-full h-full object-cover" />
+                      <img src={resolveAssetUrl(img, 120)} alt="" className="w-full h-full object-cover" />
                     </button>
                   );
                 })}

@@ -1,0 +1,93 @@
+[
+ {
+  "id": "31a8c5ad-c8e0-4d3a-ae51-d7644652e5da",
+  "title": "Landscaping",
+  "description": "Professional landscape design and installation.",
+  "icon_name": "Leaf",
+  "image_url": "https://vmdfkvnpqsdglvqyzgpp.supabase.co/storage/v1/object/public/service-uploads/service-banners/1780300348263-cb5q3a.webp"
+ },
+ {
+  "id": "6eeafbe3-b927-4364-aab7-f58a4e8c646f",
+  "title": "Fencing",
+  "description": "High-quality perimeter and decorative fencing solutions.",
+  "icon_name": "Scissors",
+  "image_url": "https://vmdfkvnpqsdglvqyzgpp.supabase.co/storage/v1/object/public/service-uploads/service-banners/1780128285626-eq285k.webp"
+ },
+ {
+  "id": "345ff2d0-41cd-466c-8ccf-a925a9673878",
+  "title": "Shed Refelt & Shed Bases",
+  "description": "Reliable shed refelting and solid shed base solutions, ensuring long-lasting protection, stability, and durability for your garden shed.",
+  "icon_name": "Layer",
+  "image_url": "https://vmdfkvnpqsdglvqyzgpp.supabase.co/storage/v1/object/public/service-uploads/service-banners/1780303084452-vi2fy.webp"
+ },
+ {
+  "id": "4e6f5673-ae54-4159-bc8e-5bd6c5fccf16",
+  "title": "Turfing",
+  "description": "Premium turf laying for beautiful, instant lawns.",
+  "icon_name": "TreeDeciduous",
+  "image_url": "https://vmdfkvnpqsdglvqyzgpp.supabase.co/storage/v1/object/public/service-uploads/service-banners/1780128311081-mdv7hm.webp"
+ },
+ {
+  "id": "5b3f5018-52bf-4cd2-b106-b967677c3a44",
+  "title": "Patios",
+  "description": "Custom patio design and paving installation.",
+  "icon_name": "Layer",
+  "image_url": "https://vmdfkvnpqsdglvqyzgpp.supabase.co/storage/v1/object/public/service-uploads/service-banners/1780300740613-2d42um.jpeg"
+ },
+ {
+  "id": "cd57a957-7fea-4384-b070-814b528d36a6",
+  "title": "Tree Surgery",
+  "description": "Expert tree felling, pruning, and maintenance.",
+  "icon_name": "TreeDeciduous",
+  "image_url": "https://vmdfkvnpqsdglvqyzgpp.supabase.co/storage/v1/object/public/service-uploads/service-banners/1780128362418-g8uona.webp"
+ },
+ {
+  "id": "f25320e8-5842-47e4-a323-89eac9332c05",
+  "title": "Hedges & Shrubs",
+  "description": "Precise hedge trimming and shrub maintenance.",
+  "icon_name": "Scissors",
+  "image_url": "https://vmdfkvnpqsdglvqyzgpp.supabase.co/storage/v1/object/public/service-uploads/service-banners/1780128609429-yyzens.webp"
+ },
+ {
+  "id": "e5abef81-8a9d-423c-97cd-f531fd7406ae",
+  "title": "Grass Cutting",
+  "description": "Regular or one-off professional lawn mowing.",
+  "icon_name": "Leaf",
+  "image_url": "https://vmdfkvnpqsdglvqyzgpp.supabase.co/storage/v1/object/public/service-uploads/service-banners/1780128393642-4czow6.webp"
+ },
+ {
+  "id": "78e07b33-45aa-463d-b0b3-fdd6c2d90187",
+  "title": "Garden Clearance",
+  "description": "Thorough overgrown garden clearing and waste disposal.",
+  "icon_name": "Shovel",
+  "image_url": "https://vmdfkvnpqsdglvqyzgpp.supabase.co/storage/v1/object/public/service-uploads/service-banners/1780128403853-t23obl.webp"
+ },
+ {
+  "id": "945d8a39-0c49-4139-859f-f8e2944f55d4",
+  "title": "Commercial Sites",
+  "description": "Grounds maintenance and landscaping for businesses.",
+  "icon_name": "Mountain",
+  "image_url": "https://vmdfkvnpqsdglvqyzgpp.supabase.co/storage/v1/object/public/service-uploads/service-banners/1780128620460-ocfeg.webp"
+ },
+ {
+  "id": "b0471849-8294-4479-8672-131aa143f19e",
+  "title": "Groundworks",
+  "description": "Professional ground preparation, excavation, and drainage solutions to create strong foundations for patios, landscaping, and garden projects.",
+  "icon_name": "Shovel",
+  "image_url": "https://vmdfkvnpqsdglvqyzgpp.supabase.co/storage/v1/object/public/service-uploads/service-banners/1780301540702-lwdrln.jpeg"
+ },
+ {
+  "id": "ccc17eab-30a2-4ec5-8147-471697b077b4",
+  "title": "Allotment Clearing",
+  "description": "Clearing overgrown allotments and preparing plots for healthy, productive growing.",
+  "icon_name": "Shovel",
+  "image_url": "https://vmdfkvnpqsdglvqyzgpp.supabase.co/storage/v1/object/public/service-uploads/service-banners/1780303528911-tni0p9.webp"
+ },
+ {
+  "id": "114c9c6b-0dfa-47b3-a513-fff2cdc266f8",
+  "title": "Fence & Shed Painting",
+  "description": "Professional fence and shed painting services to refresh, protect, and enhance the appearance of your outdoor structures with a durable, weather-resistant finish.",
+  "icon_name": "Leaf",
+  "image_url": "https://vmdfkvnpqsdglvqyzgpp.supabase.co/storage/v1/object/public/service-uploads/service-banners/1780304226725-8u6oy.webp"
+ }
+]

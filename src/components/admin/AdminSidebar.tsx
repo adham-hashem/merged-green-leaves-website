@@ -1,4 +1,4 @@
-import { LayoutDashboard, BookOpen, Image, Images, Wrench, Settings, LogOut, X } from 'lucide-react';
+import { LayoutDashboard, BookOpen, Image, Images, Wrench, Settings, LogOut, X, Hammer, Newspaper } from 'lucide-react';
 
 interface AdminSidebarProps {
   activePage: string;
@@ -20,6 +20,8 @@ export default function AdminSidebar({
     { id: 'bookings', label: 'Bookings', icon: BookOpen },
     { id: 'before-after', label: 'Before & After', icon: Image },
     { id: 'projects', label: 'Projects', icon: Images },
+    { id: 'works', label: 'Our Works', icon: Hammer },
+    { id: 'magazine', label: 'Magazine', icon: Newspaper },
     { id: 'services', label: 'Services', icon: Wrench },
     { id: 'budgets', label: 'Budgets', icon: Settings },
   ];

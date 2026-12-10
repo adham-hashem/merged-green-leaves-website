@@ -9,10 +9,12 @@ import BeforeAfterManagement from '../components/admin/BeforeAfterManagement';
 import AdminServices from '../components/admin/AdminServices';
 import AdminBudgets from '../components/admin/AdminBudgets';
 import AdminProjects from '../components/admin/AdminProjects';
+import AdminWorks from '../components/admin/AdminWorks';
+import AdminMagazine from '../components/admin/AdminMagazine';
 import { Menu, X, Bell, BellRing } from 'lucide-react';
 import { setPageSeo } from '../lib/seo';
 
-type ActivePage = 'overview' | 'bookings' | 'before-after' | 'services' | 'budgets' | 'projects';
+type ActivePage = 'overview' | 'bookings' | 'before-after' | 'services' | 'budgets' | 'projects' | 'works' | 'magazine';
 
 interface Notification {
   id: string;
@@ -116,6 +118,10 @@ export default function AdminDashboard() {
         return <BeforeAfterManagement />;
       case 'projects':
         return <AdminProjects />;
+      case 'works':
+        return <AdminWorks />;
+      case 'magazine':
+        return <AdminMagazine />;
       case 'services':
         return <AdminServices />;
       case 'budgets':

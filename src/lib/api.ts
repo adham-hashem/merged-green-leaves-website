@@ -173,6 +173,61 @@ async function handleResponse<T>(response: Response): Promise<ApiResponse<T>> {
   }
 }
 
+/** Single-file upload with progress (admin). */
+function xhrUpload<T>(method: 'POST' | 'PUT', url: string, file: File, onProgress?: (percent: number) => void): Promise<ApiResponse<T>> {
+  return new Promise((resolve) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open(method, url);
+    const token = localStorage.getItem('cam_auth_token');
+    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && onProgress) onProgress(Math.round((e.loaded / e.total) * 100));
+    };
+    xhr.onerror = () => resolve({ data: null, error: { message: 'Network error while uploading.' } });
+    xhr.onload = () => {
+      let body: any = {};
+      try { body = JSON.parse(xhr.responseText); } catch { /* non-JSON error body */ }
+      if (xhr.status >= 200 && xhr.status < 300) resolve({ data: body, error: null });
+      else resolve({ data: null, error: { message: body.message || `Upload failed (status ${xhr.status}).` } });
+    };
+    const formData = new FormData();
+    formData.append('file', file);
+    xhr.send(formData);
+  });
+}
+
+export interface WorksSettings { page_title: string; page_intro: string }
+export interface WorkImage { id: string; image_url: string; alt_text: string | null; caption: string | null; is_main_image: boolean; display_order: number }
+export interface WorkItem { id: string; title: string; description: string | null; categories: string[]; is_published: boolean; display_order: number; images: WorkImage[] }
+
+export interface MagazineCategory { id: string; name: string; slug: string; description: string | null; image_url: string | null; is_visible: boolean; display_order: number; article_count?: number }
+export interface MagazineSettings {
+  is_visible: boolean; heading: string; headline: string; intro: string; section_image_url: string | null; home_count: number;
+  read_more_text: string; show_on_mobile: boolean; show_on_tablet: boolean; show_on_desktop: boolean; cta_visible: boolean;
+  cta_heading: string; cta_text: string; cta_primary_text: string; cta_primary_link: string; cta_secondary_text: string; cta_secondary_link: string;
+}
+export interface MagazineArticle {
+  id: string; slug: string; title: string; intro: string | null; content: string;
+  featured_image_url: string | null; featured_image_alt: string | null; featured_image_caption: string | null;
+  status: 'draft' | 'published'; publish_at: string | null; is_featured: boolean; show_on_home: boolean; display_order: number;
+  seo_title: string | null; meta_description: string | null; focus_keyword: string | null; keywords: string | null;
+  social_title: string | null; social_description: string | null; social_image_url: string | null;
+  related_service_ids: string[]; cta_heading: string | null; cta_text: string | null; cta_button_text: string | null; cta_button_link: string | null;
+  categories?: { id: string; name: string; slug: string }[]; category_ids?: string[]; updated_at?: string;
+}
+export interface MagazineListItem {
+  id: string; slug: string; title: string; intro: string | null; status: 'draft' | 'published'; publish_at: string | null;
+  is_featured: boolean; show_on_home: boolean; display_order: number; featured_image_url: string | null; updated_at: string; category_ids: string[];
+}
+export interface MagazineOverview { settings: MagazineSettings; categories: MagazineCategory[]; articles: MagazineListItem[] }
+export interface MagazineHome { settings: Partial<MagazineSettings>; articles: MagazineArticle[] }
+export interface MagazineArticleResponse {
+  article: MagazineArticle;
+  services: { id: string; title: string }[];
+  more: { slug: string; title: string; intro: string | null; featured_image_url: string | null; featured_image_alt: string | null }[];
+  settings: Partial<MagazineSettings>;
+}
+
 export const api = {
   // Authentication services
   auth: {
@@ -447,6 +502,122 @@ export const api = {
         xhr.send(formData);
       });
     }
+  },
+
+  // Our Works page (admin-managed)
+  works: {
+    /** Public: page text + published projects in the admin-chosen order. */
+    async getPublic(): Promise<ApiResponse<{ settings: WorksSettings; projects: WorkItem[] }>> {
+      const response = await fetch(`${API_URL}/api/works`);
+      return handleResponse<{ settings: WorksSettings; projects: WorkItem[] }>(response);
+    },
+    async adminGetAll(): Promise<ApiResponse<{ settings: WorksSettings; projects: WorkItem[] }>> {
+      const response = await fetch(`${API_URL}/api/admin/works`, { headers: getHeaders() });
+      return handleResponse<{ settings: WorksSettings; projects: WorkItem[] }>(response);
+    },
+    async saveSettings(settings: WorksSettings): Promise<ApiResponse<WorksSettings>> {
+      const response = await fetch(`${API_URL}/api/admin/works/settings`, { method: 'PUT', headers: getHeaders(), body: JSON.stringify(settings) });
+      return handleResponse<WorksSettings>(response);
+    },
+    async reorderProjects(order: string[]): Promise<ApiResponse<void>> {
+      const response = await fetch(`${API_URL}/api/admin/works-order`, { method: 'PUT', headers: getHeaders(), body: JSON.stringify({ order }) });
+      return handleResponse<void>(response);
+    },
+    async create(p: { title: string; description?: string; categories: string[] }): Promise<ApiResponse<WorkItem>> {
+      const response = await fetch(`${API_URL}/api/admin/works`, { method: 'POST', headers: getHeaders(), body: JSON.stringify(p) });
+      return handleResponse<WorkItem>(response);
+    },
+    async update(id: string, p: { title: string; description?: string; categories: string[]; is_published: boolean }): Promise<ApiResponse<WorkItem>> {
+      const response = await fetch(`${API_URL}/api/admin/works/${id}`, { method: 'PUT', headers: getHeaders(), body: JSON.stringify(p) });
+      return handleResponse<WorkItem>(response);
+    },
+    async delete(id: string): Promise<ApiResponse<void>> {
+      const response = await fetch(`${API_URL}/api/admin/works/${id}`, { method: 'DELETE', headers: getHeaders() });
+      return handleResponse<void>(response);
+    },
+    async setMainImage(id: string, imageId: string): Promise<ApiResponse<void>> {
+      const response = await fetch(`${API_URL}/api/admin/works/${id}/images/${imageId}/main`, { method: 'PUT', headers: getHeaders() });
+      return handleResponse<void>(response);
+    },
+    async reorderImages(id: string, order: string[]): Promise<ApiResponse<void>> {
+      const response = await fetch(`${API_URL}/api/admin/works/${id}/images-order`, { method: 'PUT', headers: getHeaders(), body: JSON.stringify({ order }) });
+      return handleResponse<void>(response);
+    },
+    async updateImageMeta(id: string, imageId: string, meta: { alt_text: string; caption: string }): Promise<ApiResponse<void>> {
+      const response = await fetch(`${API_URL}/api/admin/works/${id}/images/${imageId}`, { method: 'PUT', headers: getHeaders(), body: JSON.stringify(meta) });
+      return handleResponse<void>(response);
+    },
+    async deleteImage(id: string, imageId: string): Promise<ApiResponse<void>> {
+      const response = await fetch(`${API_URL}/api/admin/works/${id}/images/${imageId}`, { method: 'DELETE', headers: getHeaders() });
+      return handleResponse<void>(response);
+    },
+    uploadImage(id: string, file: File, onProgress?: (percent: number) => void, replaceImageId?: string) {
+      const url = replaceImageId ? `${API_URL}/api/admin/works/${id}/images/${replaceImageId}/file` : `${API_URL}/api/admin/works/${id}/images`;
+      return xhrUpload<{ id: string; image_url: string }>(replaceImageId ? 'PUT' : 'POST', url, file, onProgress);
+    },
+  },
+
+  // Climate-smart gardening magazine
+  magazine: {
+    async getHome(): Promise<ApiResponse<MagazineHome>> {
+      const response = await fetch(`${API_URL}/api/magazine/home`);
+      return handleResponse<MagazineHome>(response);
+    },
+    async getArticle(slug: string): Promise<ApiResponse<MagazineArticleResponse>> {
+      const response = await fetch(`${API_URL}/api/magazine/articles/${encodeURIComponent(slug)}`);
+      return handleResponse<MagazineArticleResponse>(response);
+    },
+    async adminOverview(): Promise<ApiResponse<MagazineOverview>> {
+      const response = await fetch(`${API_URL}/api/admin/magazine`, { headers: getHeaders() });
+      return handleResponse<MagazineOverview>(response);
+    },
+    async saveSettings(s: Partial<MagazineSettings>): Promise<ApiResponse<MagazineSettings>> {
+      const response = await fetch(`${API_URL}/api/admin/magazine/settings`, { method: 'PUT', headers: getHeaders(), body: JSON.stringify(s) });
+      return handleResponse<MagazineSettings>(response);
+    },
+    async getArticleAdmin(id: string): Promise<ApiResponse<MagazineArticle>> {
+      const response = await fetch(`${API_URL}/api/admin/magazine/articles/${id}`, { headers: getHeaders() });
+      return handleResponse<MagazineArticle>(response);
+    },
+    async createArticle(a: Partial<MagazineArticle>): Promise<ApiResponse<MagazineArticle>> {
+      const response = await fetch(`${API_URL}/api/admin/magazine/articles`, { method: 'POST', headers: getHeaders(), body: JSON.stringify(a) });
+      return handleResponse<MagazineArticle>(response);
+    },
+    async updateArticle(id: string, a: Partial<MagazineArticle>): Promise<ApiResponse<MagazineArticle>> {
+      const response = await fetch(`${API_URL}/api/admin/magazine/articles/${id}`, { method: 'PUT', headers: getHeaders(), body: JSON.stringify(a) });
+      return handleResponse<MagazineArticle>(response);
+    },
+    async patchArticle(id: string, patch: { status?: 'draft' | 'published'; is_featured?: boolean; show_on_home?: boolean }): Promise<ApiResponse<MagazineArticle>> {
+      const response = await fetch(`${API_URL}/api/admin/magazine/articles/${id}`, { method: 'PATCH', headers: getHeaders(), body: JSON.stringify(patch) });
+      return handleResponse<MagazineArticle>(response);
+    },
+    async duplicateArticle(id: string): Promise<ApiResponse<MagazineArticle>> {
+      const response = await fetch(`${API_URL}/api/admin/magazine/articles/${id}/duplicate`, { method: 'POST', headers: getHeaders() });
+      return handleResponse<MagazineArticle>(response);
+    },
+    async deleteArticle(id: string): Promise<ApiResponse<void>> {
+      const response = await fetch(`${API_URL}/api/admin/magazine/articles/${id}`, { method: 'DELETE', headers: getHeaders() });
+      return handleResponse<void>(response);
+    },
+    async reorderArticles(order: string[]): Promise<ApiResponse<void>> {
+      const response = await fetch(`${API_URL}/api/admin/magazine/articles-order`, { method: 'PUT', headers: getHeaders(), body: JSON.stringify({ order }) });
+      return handleResponse<void>(response);
+    },
+    async saveCategory(c: Partial<MagazineCategory>, id?: string): Promise<ApiResponse<MagazineCategory>> {
+      const response = await fetch(`${API_URL}/api/admin/magazine/categories${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', headers: getHeaders(), body: JSON.stringify(c) });
+      return handleResponse<MagazineCategory>(response);
+    },
+    async deleteCategory(id: string): Promise<ApiResponse<void>> {
+      const response = await fetch(`${API_URL}/api/admin/magazine/categories/${id}`, { method: 'DELETE', headers: getHeaders() });
+      return handleResponse<void>(response);
+    },
+    async reorderCategories(order: string[]): Promise<ApiResponse<void>> {
+      const response = await fetch(`${API_URL}/api/admin/magazine/categories-order`, { method: 'PUT', headers: getHeaders(), body: JSON.stringify({ order }) });
+      return handleResponse<void>(response);
+    },
+    uploadImage(file: File, onProgress?: (percent: number) => void) {
+      return xhrUpload<{ image_url: string }>('POST', `${API_URL}/api/admin/magazine/upload`, file, onProgress);
+    },
   },
 
   // Before & After Projects CRUD
