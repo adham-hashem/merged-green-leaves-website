@@ -12,6 +12,7 @@ import path from 'path';
 import { buildBookingPdf } from './bookingPdf.js';
 import { initWorksSchema, registerWorksRoutes } from './_lib/works.js';
 import { initMagazineSchema, registerMagazineRoutes } from './_lib/magazine.js';
+import { servicePath } from '../src/lib/serviceUrls.js';
 
 dotenv.config();
 
@@ -407,7 +408,7 @@ app.get(['/sitemap.xml', '/api/sitemap.xml'], async (req, res) => {
     // Dynamic active service detail pages
     services.forEach(s => {
       xml += `  <url>\n`;
-      xml += `    <loc>${baseUrl}/services/${s.id}</loc>\n`;
+      xml += `    <loc>${baseUrl}${servicePath(s.id)}</loc>\n`;
       xml += `    <changefreq>weekly</changefreq>\n`;
       xml += `    <priority>0.8</priority>\n`;
       xml += `  </url>\n`;

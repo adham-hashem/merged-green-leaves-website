@@ -5,6 +5,22 @@
       "maxDuration": 30
     }
   },
+  "redirects": [
+    { "source": "/services/31a8c5ad-c8e0-4d3a-ae51-d7644652e5da{/}?", "destination": "/services/landscaping-cambridge", "statusCode": 301 },
+    { "source": "/services/6eeafbe3-b927-4364-aab7-f58a4e8c646f{/}?", "destination": "/services/fencing-cambridge", "statusCode": 301 },
+    { "source": "/services/345ff2d0-41cd-466c-8ccf-a925a9673878{/}?", "destination": "/services/shed-bases-cambridge", "statusCode": 301 },
+    { "source": "/services/4e6f5673-ae54-4159-bc8e-5bd6c5fccf16{/}?", "destination": "/services/turfing-cambridge", "statusCode": 301 },
+    { "source": "/services/5b3f5018-52bf-4cd2-b106-b967677c3a44{/}?", "destination": "/services/patios-cambridge", "statusCode": 301 },
+    { "source": "/services/cd57a957-7fea-4384-b070-814b528d36a6{/}?", "destination": "/services/tree-surgery-cambridge", "statusCode": 301 },
+    { "source": "/services/f25320e8-5842-47e4-a323-89eac9332c05{/}?", "destination": "/services/hedge-trimming-cambridge", "statusCode": 301 },
+    { "source": "/services/4d1ef3d0-0cdc-40af-97dc-3687fe9aa891{/}?", "destination": "/services/christmas-tree-collection-cambridge", "statusCode": 301 },
+    { "source": "/services/e5abef81-8a9d-423c-97cd-f531fd7406ae{/}?", "destination": "/services/grass-cutting-cambridge", "statusCode": 301 },
+    { "source": "/services/78e07b33-45aa-463d-b0b3-fdd6c2d90187{/}?", "destination": "/services/garden-clearance-cambridge", "statusCode": 301 },
+    { "source": "/services/945d8a39-0c49-4139-859f-f8e2944f55d4{/}?", "destination": "/services/commercial-grounds-maintenance-cambridge", "statusCode": 301 },
+    { "source": "/services/b0471849-8294-4479-8672-131aa143f19e{/}?", "destination": "/services/groundworks-cambridge", "statusCode": 301 },
+    { "source": "/services/ccc17eab-30a2-4ec5-8147-471697b077b4{/}?", "destination": "/services/allotment-clearance-cambridge", "statusCode": 301 },
+    { "source": "/services/114c9c6b-0dfa-47b3-a513-fff2cdc266f8{/}?", "destination": "/services/fence-shed-painting-cambridge", "statusCode": 301 }
+  ],
   "rewrites": [
     { "source": "/sitemap.xml", "destination": "/api/sitemap.xml" },
     { "source": "/api/(.*)", "destination": "/api/index.ts" },

@@ -5,7 +5,7 @@
  * (e.g. Seobility) only ever saw an empty <div id="root"></div>: no headings, no text, no links.
  * This script injects real, crawlable HTML into the built pages:
  *   - dist/index.html            -> homepage content (H1, H2/H3s, intro text, links to all services)
- *   - dist/services/<id>/index.html -> one file per service with its own title, description,
+ *   - dist/services/<slug>/index.html -> one file per service with its own title, description,
  *                                     canonical, H1, content and related links
  *
  * The injected block mirrors the content React renders. It sits inside #root, so React replaces
@@ -19,6 +19,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { HOME_SEO, getServiceSeo } from '../src/lib/serviceSeo';
+import { servicePath, serviceSlug } from '../src/lib/serviceUrls';
 
 const SITE_URL = 'https://www.cambridge-green-leaves.co.uk';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -92,7 +93,7 @@ function homeBlock(services: ServiceRow[]) {
   const items = services
     .map((s) => {
       const seo = getServiceSeo(s.title, s.description);
-      return `<li><h3><a href="/services/${s.id}">${esc(s.title)}</a></h3><p>${esc(s.description || seo.description)}</p></li>`;
+      return `<li><h3><a href="${servicePath(s.id)}">${esc(s.title)}</a></h3><p>${esc(s.description || seo.description)}</p></li>`;
     })
     .join('\n');
   return `<div id="seo-prerender" style="${HIDDEN_STYLE}">
@@ -138,7 +139,7 @@ function serviceBlock(service: ServiceRow, all: ServiceRow[]) {
   const related = seo.related
     .map((t) => all.find((s) => s.title.toLowerCase().trim() === t.toLowerCase() && s.id !== service.id))
     .filter((s): s is ServiceRow => !!s)
-    .map((s) => `<li><a href="/services/${s.id}">${esc(s.title)}</a></li>`)
+    .map((s) => `<li><a href="${servicePath(s.id)}">${esc(s.title)}</a></li>`)
     .join('');
   return `<div id="seo-prerender" style="${HIDDEN_STYLE}">
 ${NAV}
@@ -176,9 +177,9 @@ async function main() {
   // One static file per service
   for (const service of services) {
     const seo = getServiceSeo(service.title, service.description);
-    const canonical = `${SITE_URL}/services/${service.id}`;
+    const canonical = `${SITE_URL}${servicePath(service.id)}`;
     const head = setHead(template, { title: seo.title, description: seo.description, canonical, image: service.image_url });
-    const dir = path.join(distDir, 'services', service.id);
+    const dir = path.join(distDir, 'services', serviceSlug(service.id));
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'index.html'), inject(head, serviceBlock(service, services)));
   }

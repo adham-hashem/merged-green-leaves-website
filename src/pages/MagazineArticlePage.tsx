@@ -6,6 +6,7 @@ import Footer from '../components/Footer';
 import { MagazineLink, magazineImg } from '../components/MagazineSection';
 import { api, MagazineArticleResponse } from '../lib/api';
 import { SITE_URL, SITE_NAME, setPageSeo } from '../lib/seo';
+import { servicePath } from '../lib/serviceUrls';
 
 const SCHEMA_ID = 'magazine-article-schema';
 
@@ -147,7 +148,7 @@ export default function MagazineArticlePage() {
                 <h2 className="text-lg font-bold text-gray-800 mb-3">Related services</h2>
                 <ul className="flex flex-wrap gap-2">
                   {services.map((s) => (
-                    <li key={s.id}><Link to={`/services/${s.id}`} className="inline-block bg-green-100 hover:bg-green-200 text-green-800 font-semibold text-sm px-4 py-2 rounded-full transition-colors">{s.title} in Cambridge</Link></li>
+                    <li key={s.id}><Link to={servicePath(s.id)} className="inline-block bg-green-100 hover:bg-green-200 text-green-800 font-semibold text-sm px-4 py-2 rounded-full transition-colors">{s.title} in Cambridge</Link></li>
                   ))}
                 </ul>
               </div>

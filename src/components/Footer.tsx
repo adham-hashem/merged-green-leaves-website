@@ -2,6 +2,7 @@ import { Leaf, Facebook } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { api, Service } from '../lib/api';
+import { servicePath } from '../lib/serviceUrls';
 
 // Display order requested for the footer (matched case-insensitively by service title)
 const FOOTER_SERVICE_ORDER = [
@@ -97,7 +98,7 @@ export default function Footer() {
                     {column.map(service => (
                       <li key={service.id}>
                         <Link
-                          to={`/services/${service.id}`}
+                          to={servicePath(service.id)}
                           className="hover:text-green-400 transition-colors break-words"
                         >
                           {service.title}

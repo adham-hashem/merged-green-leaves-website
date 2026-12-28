@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { api, getMediaUrl } from '../lib/api';
+import { servicePath } from '../lib/serviceUrls';
 import * as LucideIcons from 'lucide-react';
 import servicesSnapshot from '../data/servicesSnapshot.json';
 
@@ -70,7 +71,7 @@ export default function Services() {
 
   const handleServiceClick = (id: string | undefined, title: string) => {
     if (id) {
-      navigate(`/services/${id}`);
+      navigate(servicePath(id));
     } else {
       scrollToBooking();
     }
@@ -113,7 +114,7 @@ export default function Services() {
               return (
                 <Link
                   key={service.title}
-                  to={service.id ? `/services/${service.id}` : '/#booking'}
+                  to={service.id ? servicePath(service.id) : '/#booking'}
                   className="group relative h-48 sm:h-56 rounded-2xl overflow-hidden shadow-md hover:shadow-xl transition-all duration-300 block"
                 >
                   <img
@@ -131,7 +132,7 @@ export default function Services() {
               return (
                 <Link
                   key={service.title}
-                  to={service.id ? `/services/${service.id}` : '/#booking'}
+                  to={service.id ? servicePath(service.id) : '/#booking'}
                   className="group relative h-48 sm:h-56 rounded-2xl overflow-hidden shadow-md hover:shadow-xl bg-gradient-to-br from-green-700 via-emerald-800 to-teal-900 transition-all duration-300 flex flex-col justify-between p-6"
                 >
                   <div className="flex justify-between items-start">

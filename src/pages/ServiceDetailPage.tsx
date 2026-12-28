@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, Link, Navigate } from 'react-router-dom';
 import { api, getMediaUrl, Service } from '../lib/api';
 import * as LucideIcons from 'lucide-react';
 import Header from '../components/Header';
@@ -7,6 +7,7 @@ import Footer from '../components/Footer';
 import ServiceProjectsGallery from '../components/ServiceProjectsGallery';
 import { setPageSeo, SITE_URL } from '../lib/seo';
 import { getServiceSeo, serviceImageAlt } from '../lib/serviceSeo';
+import { serviceIdFromSlug, servicePath, serviceSlug } from '../lib/serviceUrls';
 
 const IMAGE_MAPPING: Record<string, string> = {
   'landscaping': '/reducedSizeImages/landscaping.webp',
@@ -34,7 +35,7 @@ export default function ServiceDetailPage() {
 
   useEffect(() => {
     if (id) {
-      fetchServiceDetail(id);
+      fetchServiceDetail(serviceIdFromSlug(id));
       window.scrollTo(0, 0);
     }
   }, [id]);
@@ -52,7 +53,7 @@ export default function ServiceDetailPage() {
     setPageSeo({
       title: getServiceSeo(service.title, service.description).title,
       description: getServiceSeo(service.title, service.description).description,
-      path: `/services/${service.id}`,
+      path: servicePath(service.id),
       image: bannerImage,
     });
 
@@ -88,7 +89,7 @@ export default function ServiceDetailPage() {
               "@type": "ListItem",
               "position": 3,
               "name": service.title,
-              "item": `${SITE_URL}/services/${service.id}`
+              "item": `${SITE_URL}${servicePath(service.id)}`
             }
           ]
         },
@@ -145,6 +146,9 @@ export default function ServiceDetailPage() {
       setLoading(false);
     }
   };
+
+  // In-app links to an old id-based URL (direct visits get a 301 from vercel.json)
+  if (id && serviceSlug(id) !== id) return <Navigate to={servicePath(id)} replace />;
 
   if (loading) {
     return (
@@ -320,7 +324,7 @@ export default function ServiceDetailPage() {
                   {relatedServices.map((related, i) => (
                     <span key={related.id}>
                       {i > 0 && ' · '}
-                      <Link to={`/services/${related.id}`} className="text-green-600 hover:text-green-700 font-semibold">
+                      <Link to={servicePath(related.id)} className="text-green-600 hover:text-green-700 font-semibold">
                         {related.title}
                       </Link>
                     </span>
